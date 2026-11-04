@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 내려받은 LMS 수업 자료 (개인 자료, 커밋 금지)
+/KGU_LMS/

@@ -1,0 +1,39 @@
+"""프로그램 전체에서 쓰는 주소와 경로 설정."""
+
+from pathlib import Path
+
+# 경기대학교 LMS 주소
+LMS_BASE_URL = "https://lms.kyonggi.ac.kr"
+
+# 강의계획서가 있는 학사시스템(kutis) 주소
+SYLLABUS_HOST = "kutis.kyonggi.ac.kr"
+
+# 프로젝트 폴더 (이 파일 위치: <프로젝트>/src/kgu_noti/config.py)
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+
+# 내려받은 자료를 저장할 기본 폴더: <프로젝트>/KGU_LMS/<과목명>_<교수명>/{공지사항, 강의계획서, 자료}/
+# 개인 수업 자료이므로 .gitignore로 커밋에서 제외한다.
+DEFAULT_SAVE_DIR = PROJECT_DIR / "KGU_LMS"
+
+# 로그인 세션(쿠키)을 저장하는 파일. 비밀번호와 같은 수준으로 민감하므로 저장소 밖에 둔다.
+STATE_FILE = Path.home() / ".kgu_noti" / "state.json"
+
+# 학교 서버에 부담을 주지 않도록 요청 사이에 쉬는 시간(초)
+REQUEST_DELAY_SECONDS = 0.5
+
+# 게시판 목록을 최대 몇 페이지까지 넘겨 볼지
+MAX_BOARD_PAGES = 30
+
+# 페이지 하나를 여는 데 기다리는 최대 시간(밀리초). LMS 첫 응답이 느릴 때가 있어 넉넉히 둔다.
+PAGE_TIMEOUT_MS = 60_000
+
+# True면 맥 시스템 프록시 설정을 무시하고 LMS에 바로 연결한다.
+# 시스템에 응답 없는 프록시가 잡혀 있으면 Chromium이 그 프록시를 따라가다 타임아웃이 나기 때문.
+# 프록시를 꼭 거쳐야 하는 네트워크(일부 기관 망 등)라면 False로 바꾼다.
+BYPASS_SYSTEM_PROXY = True
+
+# 파일 하나를 받는 데 기다리는 최대 시간(밀리초). 큰 PPT·PDF를 위해 페이지보다 길게 둔다.
+DOWNLOAD_TIMEOUT_MS = 180_000
+
+# 받지 않을 파일 확장자. 강의 소개 영상 같은 동영상은 용량이 커서 기본으로 건너뛴다.
+SKIP_FILE_EXTENSIONS = {".mp4", ".avi", ".mov", ".wmv", ".mkv", ".m4v"}
