@@ -26,6 +26,11 @@ uv run ruff format . && uv run ruff check . && uv run pytest
 - 확인: (실행한 검증과 결과)
 ```
 
+## 브랜치
+- main에서 직접 작업하지 않는다. 작업을 시작하기 전에 현재 브랜치를 확인한다.
+- main이면 새 브랜치를 만들어 이동한다. 이름은 <type>/<짧은-설명> (예: feat/data-loader, fix/login-error).
+- main으로의 병합은 팀원이 PR로 한다. 에이전트는 main에 병합·푸시하지 않는다.
+
 ## 하지 말 것
 - 요청받지 않은 파일 수정, 커밋, 푸시
 - 파일·데이터 삭제나 대규모 변경을 묻지 않고 하기
