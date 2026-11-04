@@ -58,3 +58,8 @@
 - 변경: fix/browser-install-guide를 main 기준으로 다시 만들어 except 문법 수정·ruff 설정·브라우저 미설치 안내·README를 커밋 하나(0.2.0 → 0.2.1)로 묶음. 원격·로컬 fix/except-syntax 브랜치 삭제. 위 08:30 기록의 fix/except-syntax 커밋은 이 커밋으로 대체됨
 - 확인: ruff format·check 통과, pytest 16개 통과, main 대비 변경 파일이 의도한 것만인지 확인
 
+### 2026-11-05 09:25
+- 요청: 기존 0.2.1 변경사항(except 괄호·ruff 설정)은 취소하고 이번 작업만 적용
+- 변경: src/kgu_noti/lms/client.py를 main과 같게 되돌리고(괄호 없는 except), pyproject.toml의 `[tool.ruff] target-version = "py313"` 삭제. 브라우저 미설치 안내·README·버전 0.2.1은 유지
+- 확인: ruff format·check 통과, pytest 16개 통과, main 대비 남은 변경이 이번 작업 파일뿐인지 확인
+

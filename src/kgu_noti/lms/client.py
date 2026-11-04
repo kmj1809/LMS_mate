@@ -125,7 +125,7 @@ class LmsClient:
         """
         try:
             func(self, link, *args)
-        except (SessionExpiredError, BlockedError):
+        except SessionExpiredError, BlockedError:
             raise
         except (PlaywrightError, OSError) as error:
             print(f"  ! 실패: {link.text or link.href} ({error})")

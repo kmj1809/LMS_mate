@@ -18,11 +18,6 @@ kgu-noti = "kgu_noti.cli:main"
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
 
-[tool.ruff]
-# ruff가 Python 3.14 전용 문법(예: 괄호 없는 `except A, B:`)으로 코드를 바꾸지 않게 한다.
-# 팀원·다른 PC의 Python이 3.14보다 낮거나 초기 버전이어도 실행되도록 하기 위해서.
-target-version = "py313"
-
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
