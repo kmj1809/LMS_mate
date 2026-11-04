@@ -1,7 +1,7 @@
 [project]
 name = "kgu-noti"
 version = "0.1.0"
-description = "Add your description here"
+description = "KGU notification system"
 readme = "README.md"
 authors = [
     { name = "kmj1809", email = "kmj180907@naver.com" }
