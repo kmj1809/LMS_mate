@@ -1,0 +1,9 @@
+"""LMS 수집 중에 멈춰야 하는 오류."""
+
+
+class SessionExpiredError(RuntimeError):
+    """로그인 세션이 만료되어 로그인 페이지로 이동된 경우."""
+
+
+class BlockedError(RuntimeError):
+    """학교 보안 시스템이 접속을 차단한 경우."""

@@ -1,0 +1,39 @@
+### 2026-11-05 04:40
+- 요청: 경기대 LMS에서 강의계획서·공지사항·PDF(PPT) 자료를 자동으로 내려받는 기능
+- 변경: feat/lms-fetcher 브랜치 생성. playwright 의존성과 ruff·pytest 개발 의존성 추가. src/kgu_noti/{config,parsing,auth,fetcher}.py 신규 작성, __init__.py에 `login`·`fetch` 명령 추가, tests/test_parsing.py 작성. plan.md 설계 결정 2건 추가
+- 확인: ruff format·check 통과, pytest 11개 통과, 가짜 Moodle HTML로 브라우저 스크립트 동작 확인. 실제 LMS 로그인·다운로드는 계정이 없어 실행하지 못함
+
+### 2026-11-05 05:10
+- 요청: __init__.py를 가볍게 하고 기능을 다른 파일로 분리, `kgu-noti login` 타임아웃 해결
+- 변경: 명령줄 코드를 src/kgu_noti/cli.py로 옮기고 __init__.py는 설명만 남김(pyproject 진입점 kgu_noti.cli:main). browser.py 신규(공통 실행 설정, 시스템 프록시 무시). config.py에 PAGE_TIMEOUT_MS(60초)·BYPASS_SYSTEM_PROXY 추가. auth.py는 첫 페이지가 시간 초과돼도 창을 닫지 않음. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 11개 통과, `kgu-noti --help` 동작. 프록시를 끄면 LMS 로그인 페이지 응답 확인(4번 중 2번 성공). 나머지는 서버가 HTML에 응답하지 않아 시간 초과, 원인 미확정
+
+### 2026-11-05 05:40
+- 요청: 로그인 성공 후 실제 수집 테스트
+- 변경: fetcher.py는 과목 본문(#region-main 주차 영역) 안의 링크만 사용(왼쪽 메뉴의 학교 전체 게시판 제외), 과목명을 .coursename h1에서 읽음, 강의계획서는 networkidle까지 대기, 동영상 첨부 건너뜀, 파일 요청 제한시간 180초. browser.py에 open_context 추가(ko-KR·서울 시간대·제한시간). cli.py는 창 띄우기를 기본으로 하고 `--show` 대신 `--headless` 옵션 제공. login의 첫 페이지 대기를 domcontentloaded로 변경. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 11개 통과. 실제 LMS에서 `fetch --course <과목 id>` 성공(18초, 공지 5개, 첨부 6개, 강의계획서 텍스트 정상, PDF 155쪽·12쪽 정상). 강의자료(ubfile) 다운로드는 이 과목에 자료가 없어 아직 확인 못 함. 창 없는 실행은 이번 수정 후 다시 시험하지 않음
+
+### 2026-11-05 06:00
+- 요청: PPT·PDF가 같이 있으면 PDF만 받기, 잘못 받은 폴더 삭제, 저장 위치 안내
+- 변경: parsing.py에 PageLink 이동·file_type 추가, strip_format_suffix·prefer_pdf 추가. fetcher.py는 자료 아이콘으로 파일 종류를 읽고, 시작할 때 `/?lang=ko`로 LMS 언어를 한국어로 전환. 테스트 3개 추가. plan.md 기능 1 체크, 설계 결정 1건 추가. 사용자 허락을 받고 ~/KGU_LMS의 잘못 받은 폴더 2개(262MB) 삭제
+- 확인: ruff·pytest 14개 통과. 실제 LMS에서 테스트 과목 2개 수집 성공(40초, 과목명 한국어, PDF 7개+PPT 1개, PPT 7개 건너뜀). 재실행 때 새로 받는 파일 없음 확인. 창 없는 실행은 이번에도 시험하지 않음
+
+### 2026-11-05 06:20
+- 요청: 저장 폴더를 프로젝트 안으로 옮기고 git에서 제외, 과목 폴더명을 <과목명>_<교수명>으로, 커밋·푸시
+- 변경: config.py 기본 저장 폴더를 <프로젝트>/KGU_LMS로 변경, .gitignore에 /KGU_LMS/ 추가. parsing.py에 course_folder_name 추가(과목 코드 제거 + 교수명). fetcher.py는 메인 화면 과목 카드(.prof)에서 교수명을 읽음. 테스트 1개 추가. 기존 ~/KGU_LMS 자료를 새 이름으로 프로젝트 안으로 옮기고 빈 옛 폴더 삭제. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 15개 통과, git check-ignore로 KGU_LMS 제외 확인. 실제 LMS 재실행에서 새 폴더명(<과목명>_<교수명> 형식) 사용, 다시 받는 파일 없음 확인
+
+### 2026-11-05 06:50
+- 요청: CLAUDE.md 커밋, 쿠키 저장 위치 안내, 강의계획서를 PDF로 저장하는 방법 찾기(뷰어 저장 버튼 → 안 되면 kutis 직접 접속)
+- 변경: fetcher.py 강의계획서 저장을 뷰어 '저장 → PDF' 버튼 클릭 + 다운로드 방식으로 변경(실패 시 HTML), 예전 HTML은 PDF로 대체, LmsFetcher의 headless 인자 제거. cli.py 도움말 수정. plan.md 설계 결정 1건 추가. kutis 직접 접속은 첫 방법이 성공해 시도하지 않음
+- 확인: ruff·pytest 15개 통과. 실제 실행에서 두 과목 강의계획서 PDF 저장 성공(5쪽·3쪽, 첫 페이지 이미지로 내용 확인), 기존 HTML 삭제 확인
+
+### 2026-11-05 07:20
+- 요청: 테스트에서 실제 LMS 링크 빼기, 커진 모듈을 폴더별로 나누기
+- 변경: src/kgu_noti/lms/ 패키지로 재구성(browser·auth·errors·client·scripts·fetcher, collectors/{syllabus,notices,materials}, parsing/{links,names,materials}). git mv로 기존 파일 이력 유지. config.py에 SYLLABUS_HOST 추가, 정규식이 config 주소를 사용. 테스트를 tests/lms/parsing/{test_links,test_names,test_materials}.py로 나누고 실제 과목·글 번호·교수명·파일명을 예시 값으로 교체. 코드 주석의 실제 과목 예시도 교체. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 15개 통과, src·tests에서 실제 값 검색 결과 없음. 실제 LMS에서 임시 폴더로 한 과목 전체를 새로 받아 재구성 전과 같은 파일 20개 확인
+
+### 2026-11-05 07:40
+- 요청: 구조 정리분을 커밋하며 버전 0.2.0으로 올리기, 이미 푸시된 기록의 개인정보 지우기
+- 변경: 사용자 요청으로 위 기록 3곳의 실제 과목 id·교수명을 일반 표현으로 바꿈(내용 의미는 유지). `uv version --bump minor`로 0.1.0 → 0.2.0. feat/lms-fetcher 브랜치 기록을 main 기준 커밋 2개(CLAUDE.md 브랜치 규칙 / LMS 수집 기능 전체)로 다시 만들어 강제 푸시. 이전 기록은 로컬 백업 브랜치에 보관
+- 확인: (아래 커밋 직전 검증 결과 참고) ruff·pytest 15개 통과, 새 기록 전체에서 실제 과목·글 번호·교수명 검색 결과 없음
