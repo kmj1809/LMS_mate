@@ -37,3 +37,24 @@
 - 요청: 구조 정리분을 커밋하며 버전 0.2.0으로 올리기, 이미 푸시된 기록의 개인정보 지우기
 - 변경: 사용자 요청으로 위 기록 3곳의 실제 과목 id·교수명을 일반 표현으로 바꿈(내용 의미는 유지). `uv version --bump minor`로 0.1.0 → 0.2.0. feat/lms-fetcher 브랜치 기록을 main 기준 커밋 2개(CLAUDE.md 브랜치 규칙 / LMS 수집 기능 전체)로 다시 만들어 강제 푸시. 이전 기록은 로컬 백업 브랜치에 보관
 - 확인: (아래 커밋 직전 검증 결과 참고) ruff·pytest 15개 통과, 새 기록 전체에서 실제 과목·글 번호·교수명 검색 결과 없음
+
+### 2026-11-05 08:10
+- 요청: Windows에서 `uv run kgu-noti login` 실행 시 SyntaxError(multiple exception types must be parenthesized) 해결
+- 변경: src/kgu_noti/lms/client.py의 `except SessionExpiredError, BlockedError:`(Python 3.14 전용 문법)를 괄호로 감싼 형태로 수정. pyproject.toml에 `[tool.ruff] target-version = "py313"` 추가해 ruff format이 다시 괄호를 지우지 않게 하고, ruff check가 3.14 전용 문법을 오류로 잡게 함
+- 확인: ruff format·check 통과, pytest 15개 통과, ruff format 뒤에도 괄호 유지 확인, 예전 문법 예시 파일을 ruff가 invalid-syntax로 잡는 것 확인. Windows에서 직접 실행은 못 함(이 PC는 macOS)
+
+### 2026-11-05 08:30
+- 요청: 수정 코드 커밋·푸시, 하네스(CLAUDE.md)만 올릴 브랜치를 따로 만들어 푸시
+- 변경: feat/lms-fetcher가 이미 main에 병합되어 main 기준 새 브랜치 fix/except-syntax에 위 SyntaxError 수정을 커밋하고 `uv version --bump patch`로 0.2.0 → 0.2.1. 사용자가 고친 CLAUDE.md(docs/plan.md → plan.md 경로 수정)는 main 기준 새 브랜치 chore/harness에 따로 커밋
+- 확인: ruff format·check 통과, pytest 15개 통과. Windows Python이 3.14.0a6(괄호 없는 except 문법은 3.14.0b1부터 지원)이라 오류가 났던 것으로 원인 확인
+
+### 2026-11-05 09:00
+- 요청: 처음 설정 순서를 README에 적고, 브라우저 미설치 오류를 한 줄 안내로 바꾸기
+- 변경: fix/except-syntax 위에 fix/browser-install-guide 브랜치 생성(fix/except-syntax가 아직 main에 병합 전이라 버전 충돌을 피하려고). lms/errors.py에 BrowserNotInstalledError 추가, lms/browser.py가 Playwright의 "Executable doesn't exist" 오류를 이 오류로 바꿈, cli.py가 login·fetch 모두에서 `uv run playwright install chromium` 안내 후 종료. tests/lms/test_browser.py 추가. README.md에 처음 설정·사용법·문제 해결·Python 버전 맞추기 추가(기존 두 줄 유지)
+- 확인: ruff format·check 통과, pytest 16개 통과. 빈 브라우저 폴더(PLAYWRIGHT_BROWSERS_PATH)로 미설치 상황을 재현해 안내 문구와 종료 코드 1 확인, 브라우저가 있을 때 정상 실행 확인. Windows에서 직접 실행은 못 함
+
+### 2026-11-05 09:15
+- 요청: 따로 올렸던 0.2.1(fix/except-syntax)은 취소하고, 이번 작업을 0.2.1로 올리기
+- 변경: fix/browser-install-guide를 main 기준으로 다시 만들어 except 문법 수정·ruff 설정·브라우저 미설치 안내·README를 커밋 하나(0.2.0 → 0.2.1)로 묶음. 원격·로컬 fix/except-syntax 브랜치 삭제. 위 08:30 기록의 fix/except-syntax 커밋은 이 커밋으로 대체됨
+- 확인: ruff format·check 통과, pytest 16개 통과, main 대비 변경 파일이 의도한 것만인지 확인
+

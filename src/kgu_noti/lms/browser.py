@@ -3,14 +3,33 @@
 from pathlib import Path
 
 from playwright.sync_api import Browser, BrowserContext, Playwright
+from playwright.sync_api import Error as PlaywrightError
 
 from kgu_noti.config import BYPASS_SYSTEM_PROXY, PAGE_TIMEOUT_MS
+from kgu_noti.lms.errors import BrowserNotInstalledError
+
+# 브라우저 파일이 없을 때 Playwright 오류 메시지에 들어 있는 문구
+_BROWSER_MISSING_MESSAGE = "Executable doesn't exist"
+
+
+def is_browser_missing(error_message: str) -> bool:
+    """Playwright 오류가 '브라우저가 설치되지 않음' 때문인지 확인한다."""
+    return _BROWSER_MISSING_MESSAGE in error_message
 
 
 def launch_browser(playwright: Playwright, headless: bool) -> Browser:
-    """설정에 맞춰 Chromium을 실행한다."""
+    """설정에 맞춰 Chromium을 실행한다.
+
+    Chromium이 설치되지 않았으면 BrowserNotInstalledError를 낸다.
+    (`uv sync`는 Playwright 패키지만 설치하고, 브라우저는 PC마다 따로 받아야 한다.)
+    """
     args = ["--no-proxy-server"] if BYPASS_SYSTEM_PROXY else []
-    return playwright.chromium.launch(headless=headless, args=args)
+    try:
+        return playwright.chromium.launch(headless=headless, args=args)
+    except PlaywrightError as error:
+        if is_browser_missing(str(error)):
+            raise BrowserNotInstalledError() from None
+        raise
 
 
 def open_context(browser: Browser, storage_state: Path | None = None) -> BrowserContext:

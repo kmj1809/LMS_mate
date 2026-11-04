@@ -15,7 +15,11 @@ from playwright.sync_api import sync_playwright
 from kgu_noti.config import DEFAULT_SAVE_DIR, STATE_FILE
 from kgu_noti.lms.auth import login
 from kgu_noti.lms.browser import launch_browser, open_context
-from kgu_noti.lms.errors import BlockedError, SessionExpiredError
+from kgu_noti.lms.errors import (
+    BlockedError,
+    BrowserNotInstalledError,
+    SessionExpiredError,
+)
 from kgu_noti.lms.fetcher import LmsFetcher
 
 
@@ -75,7 +79,13 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-    if args.command == "login":
-        login()
-    elif args.command == "fetch":
-        fetch(args.course, args.out, args.headless)
+    try:
+        if args.command == "login":
+            login()
+        elif args.command == "fetch":
+            fetch(args.course, args.out, args.headless)
+    except BrowserNotInstalledError:
+        raise SystemExit(
+            "Playwright용 브라우저가 이 PC에 설치되어 있지 않습니다.\n"
+            "먼저 `uv run playwright install chromium`을 실행한 뒤 다시 시도하세요."
+        ) from None

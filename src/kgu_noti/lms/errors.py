@@ -7,3 +7,7 @@ class SessionExpiredError(RuntimeError):
 
 class BlockedError(RuntimeError):
     """학교 보안 시스템이 접속을 차단한 경우."""
+
+
+class BrowserNotInstalledError(RuntimeError):
+    """Playwright용 Chromium이 이 PC에 아직 설치되지 않은 경우."""
