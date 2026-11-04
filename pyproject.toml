@@ -1,0 +1,17 @@
+[project]
+name = "kgu-noti"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "kmj1809", email = "kmj180907@naver.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+kgu-noti = "kgu_noti:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
