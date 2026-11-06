@@ -85,3 +85,8 @@
 - 변경: feat/notice-folder-name 위에 feat/auto-login 브랜치 생성. `uv add keyring`. config.py에 LMS_LOGIN_URL·AUTO_LOGIN_FILE·KEYRING_SERVICE·LOGIN_TIMEOUT_MS 추가. lms/credentials.py 추가(비밀번호는 keyring, 아이디는 ~/.kgu_noti/auto_login.json, 파일이 있으면 자동 로그인 켜짐). lms/auth.py에 save_session·log_in_with_password(#username·#password 입력 후 로그인 페이지를 벗어나는지 확인)·enable_auto_login(로그인 성공 뒤에만 저장) 추가. errors.py에 LoginFailedError. cli.py에 `auto-login on|off` 추가, fetch가 세션 없음·만료 시 자동 로그인 켜져 있으면 재로그인 후 이어받기. tests/lms/test_credentials.py 추가(가짜 keyring). README에 자동 로그인 설명
 - 확인: ruff format·check 통과, pytest 27개 통과, `auto-login --help` 출력 확인. LMS 로그인 폼 구조는 실제 페이지를 열어 확인(username·password 입력칸, submit 버튼). 실제 아이디·비밀번호로 로그인은 못 해 봄, 윈도우 실행도 못 해 봄
 - 결정: 비밀번호 암호화는 직접 하지 않고 keyring으로 운영체제 보관함에 맡김(열쇠를 같은 PC에 두는 자체 암호화는 보호 효과가 거의 없어서). 쿠키 로그인이 기본이고 자동 로그인은 `auto-login on`으로 켰을 때만 사용
+
+### 2026-11-06 11:00
+- 요청: 자동 로그인 커밋하고 전부 푸시
+- 변경: feat/auto-login에서 `uv version --bump minor`(0.2.2 → 0.3.0) 후 커밋 b3a6e67. feat/notice-folder-name·feat/auto-login 두 브랜치를 origin에 푸시(fix/browser-install-guide는 이미 원격과 같음). main에는 병합·푸시하지 않음
+- 확인: 사용자가 실제 자동 로그인 동작 확인. 푸시 후 두 브랜치가 원격을 추적하는지 확인
