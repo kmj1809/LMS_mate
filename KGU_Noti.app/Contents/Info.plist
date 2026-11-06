@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>KGU_Noti</string>
+    <key>CFBundleDisplayName</key>
+    <string>KGU_Noti</string>
+    <key>CFBundleIdentifier</key>
+    <string>kr.ac.kyonggi.kgu-noti.launcher</string>
+    <key>CFBundleExecutable</key>
+    <string>KGU_Noti</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <!-- 실행기 자신은 Dock에 아이콘을 띄우지 않는다. (GUI 창은 Flet이 따로 띄움) -->
+    <key>LSUIElement</key>
+    <true/>
+</dict>
+</plist>

@@ -36,6 +36,16 @@ def save_credentials(
     settings_file.chmod(0o600)  # 본인 계정만 읽을 수 있게
 
 
+def auto_login_username(settings_file: Path = AUTO_LOGIN_FILE) -> str | None:
+    """자동 로그인이 켜져 있으면 아이디를, 꺼져 있으면 None을 돌려준다.
+
+    보관함(키체인)은 열지 않으므로, 화면에 상태를 보여 줄 때 써도 접근 허용 창이 뜨지 않는다.
+    """
+    if not settings_file.exists():
+        return None
+    return json.loads(settings_file.read_text(encoding="utf-8"))["username"]
+
+
 def load_credentials(settings_file: Path = AUTO_LOGIN_FILE) -> Credentials | None:
     """저장된 아이디·비밀번호를 꺼낸다. 자동 로그인이 꺼져 있으면 None."""
     if not settings_file.exists():

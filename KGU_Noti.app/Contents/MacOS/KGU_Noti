@@ -1,0 +1,40 @@
+#!/bin/bash
+# KGU_Noti GUI 실행기 (맥). 더블클릭하면 프로젝트 폴더에서 `uv run kgu-noti-gui`를 실행한다.
+# 이 앱은 프로젝트 폴더 바로 안에 있어야 한다. (KGU_Noti/KGU_Noti.app)
+
+# 이 파일 위치: <프로젝트>/KGU_Noti.app/Contents/MacOS/KGU_Noti
+PROJECT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+LOG_FILE="$HOME/.kgu_noti/gui.log"
+
+show_error() {
+    osascript -e "display dialog \"$1\" with title \"KGU_Noti\" buttons {\"확인\"} default button 1 with icon stop" >/dev/null
+}
+
+# 더블클릭으로 실행하면 터미널의 PATH 설정을 읽지 않으므로, uv가 흔히 설치되는 곳을 직접 찾는다.
+UV=""
+for candidate in "$(command -v uv)" "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv" \
+                 "/opt/homebrew/bin/uv" "/usr/local/bin/uv"; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+        UV="$candidate"
+        break
+    fi
+done
+if [ -z "$UV" ]; then
+    show_error "uv를 찾을 수 없습니다. README의 '처음 설정하기'대로 uv를 먼저 설치하세요."
+    exit 1
+fi
+
+mkdir -p "$(dirname "$LOG_FILE")"
+cd "$PROJECT_DIR" || exit 1
+echo "--- $(date '+%Y-%m-%d %H:%M:%S') 실행 ---" >> "$LOG_FILE"
+"$UV" run kgu-noti-gui >> "$LOG_FILE" 2>&1 &
+GUI_PID=$!
+
+# 바로 꺼졌다면(설치 문제 등) 오류 창으로 알린다. 창이 잘 떴으면 실행기는 그대로 끝난다.
+sleep 8
+if ! kill -0 "$GUI_PID" 2>/dev/null; then
+    wait "$GUI_PID"
+    if [ $? -ne 0 ]; then
+        show_error "KGU_Noti를 실행하지 못했습니다. 기록: $LOG_FILE"
+    fi
+fi

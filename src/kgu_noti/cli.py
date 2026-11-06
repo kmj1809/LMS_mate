@@ -7,9 +7,14 @@
     uv run kgu-noti fetch                     # 메인 화면의 모든 과목 자료 받기
     uv run kgu-noti fetch --course 12345      # 특정 과목만 (course/view.php?id= 뒤의 숫자)
     uv run kgu-noti fetch --headless          # 브라우저 창 없이 실행 (LMS가 응답하지 않을 수 있음)
+
+GUI(`uv run kgu-noti-gui`, gui.py)도 이 파일의 fetch·friendly_errors를 그대로 쓴다.
 """
 
 import argparse
+import getpass
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from keyring.errors import KeyringError
@@ -18,7 +23,11 @@ from playwright.sync_api import sync_playwright
 from kgu_noti.config import DEFAULT_SAVE_DIR, STATE_FILE
 from kgu_noti.lms.auth import enable_auto_login, log_in_with_password, login
 from kgu_noti.lms.browser import launch_browser, open_context
-from kgu_noti.lms.credentials import delete_credentials, load_credentials
+from kgu_noti.lms.credentials import (
+    Credentials,
+    delete_credentials,
+    load_credentials,
+)
 from kgu_noti.lms.errors import (
     BlockedError,
     BrowserNotInstalledError,
@@ -79,10 +88,34 @@ def set_auto_login(turn_on: bool) -> None:
         delete_credentials()
         print("자동 로그인을 껐습니다. 보관함의 비밀번호를 삭제했습니다.")
         return
+    username = input("LMS 아이디: ").strip()
+    password = getpass.getpass("LMS 비밀번호 (입력해도 화면에 보이지 않습니다): ")
     try:
-        enable_auto_login()
+        enable_auto_login(Credentials(username, password))
     except LoginFailedError as error:
         raise SystemExit(f"{error}\n자동 로그인은 켜지지 않았습니다.") from None
+
+
+def wait_for_enter() -> None:
+    """명령줄에서 직접 로그인할 때, 사용자가 Enter를 누를 때까지 기다린다."""
+    input("열린 브라우저에서 LMS 로그인을 마친 뒤, 여기서 Enter를 누르세요... ")
+
+
+@contextmanager
+def friendly_errors() -> Iterator[None]:
+    """설치·환경 문제로 난 오류를 사용자가 할 일을 알려 주는 메시지(SystemExit)로 바꾼다."""
+    try:
+        yield
+    except KeyringError as error:
+        raise SystemExit(
+            f"운영체제 비밀번호 보관함을 쓸 수 없습니다: {error}\n"
+            "직접 로그인을 사용해 주세요."
+        ) from None
+    except BrowserNotInstalledError:
+        raise SystemExit(
+            "Playwright용 브라우저가 이 PC에 설치되어 있지 않습니다.\n"
+            "먼저 `uv run playwright install chromium`을 실행한 뒤 다시 시도하세요."
+        ) from None
 
 
 def main() -> None:
@@ -125,20 +158,10 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-    try:
+    with friendly_errors():
         if args.command == "login":
-            login()
+            login(wait_for_user=wait_for_enter)
         elif args.command == "auto-login":
             set_auto_login(args.switch == "on")
         elif args.command == "fetch":
             fetch(args.course, args.out, args.headless)
-    except KeyringError as error:
-        raise SystemExit(
-            f"운영체제 비밀번호 보관함을 쓸 수 없습니다: {error}\n"
-            "`uv run kgu-noti login`으로 직접 로그인해 주세요."
-        ) from None
-    except BrowserNotInstalledError:
-        raise SystemExit(
-            "Playwright용 브라우저가 이 PC에 설치되어 있지 않습니다.\n"
-            "먼저 `uv run playwright install chromium`을 실행한 뒤 다시 시도하세요."
-        ) from None

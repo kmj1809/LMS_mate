@@ -6,7 +6,7 @@
 - 자동 로그인(켠 경우만): 운영체제 보관함에 저장한 아이디·비밀번호로 로그인 화면을 채운다.
 """
 
-import getpass
+from collections.abc import Callable
 
 from playwright.sync_api import BrowserContext, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -30,8 +30,12 @@ def save_session(context: BrowserContext) -> None:
     STATE_FILE.chmod(0o600)  # 본인 계정만 읽을 수 있게
 
 
-def login() -> None:
-    """브라우저 창을 띄워 사용자가 직접 로그인하기를 기다린 뒤 세션을 저장한다."""
+def login(wait_for_user: Callable[[], object]) -> None:
+    """브라우저 창을 띄워 사용자가 직접 로그인하기를 기다린 뒤 세션을 저장한다.
+
+    wait_for_user: 사용자가 로그인을 마쳤다고 알릴 때까지 기다리는 함수.
+        명령줄에서는 Enter 입력, GUI에서는 '로그인 완료' 버튼을 기다린다.
+    """
     with sync_playwright() as playwright:
         browser = launch_browser(playwright, headless=False)
         context = open_context(browser)
@@ -44,7 +48,7 @@ def login() -> None:
                 f"LMS 페이지가 제때 열리지 않았습니다. 브라우저 주소창에 {LMS_BASE_URL} 을 직접 입력해 보세요."
             )
 
-        input("열린 브라우저에서 LMS 로그인을 마친 뒤, 여기서 Enter를 누르세요... ")
+        wait_for_user()
 
         if is_login_url(page.url):
             print(
@@ -81,12 +85,8 @@ def log_in_with_password(context: BrowserContext, credentials: Credentials) -> N
         page.close()
 
 
-def enable_auto_login() -> None:
-    """아이디·비밀번호를 입력받아 실제로 로그인해 보고, 성공하면 보관함에 저장한다."""
-    username = input("LMS 아이디: ").strip()
-    password = getpass.getpass("LMS 비밀번호 (입력해도 화면에 보이지 않습니다): ")
-    credentials = Credentials(username, password)
-
+def enable_auto_login(credentials: Credentials) -> None:
+    """아이디·비밀번호로 실제로 로그인해 보고, 성공하면 보관함에 저장한다. (자동 로그인 켜기)"""
     # 틀린 비밀번호를 저장하지 않도록, 로그인에 성공한 뒤에만 저장한다.
     with sync_playwright() as playwright:
         browser = launch_browser(playwright, headless=False)

@@ -96,3 +96,20 @@
 - 변경: README.md 전체 정리(소개, 기능 체크리스트, 처음 설정, 사용법·옵션, 저장 구조, 자동 로그인, 문제 해결 표, Python 버전, 개발용 폴더 구조·검증 명령). 작업 중 로컬이 main(0.3.0 병합 완료)으로 바뀌어 있어, main 기준 새 브랜치 docs/readme에서 `uv version --bump patch`(0.3.0 → 0.3.1) 후 커밋·푸시. main에는 푸시하지 않음
 - 확인: README의 동작 설명(PDF 우선, 저장 구조, 옵션)을 코드와 대조. 코드 변경이 없어 ruff·pytest는 다시 돌리지 않음
 - 결정: 문서만 바뀐 작업은 버전을 올리지 않는 규칙이지만 사용자 요청대로 0.3.1로 올림("3.1"을 0.3.1로 해석)
+
+### 2026-11-06 11:40
+- 요청: GUI로도 쓸 수 있게 만들기
+- 변경: main(0.3.1 병합 완료) 기준 feat/gui 브랜치 생성. `uv add flet`(1.1.0). src/kgu_noti/gui.py 추가(로그인 상태 표시, 직접 로그인 + '로그인 완료' 버튼, 자동 로그인 켜기 입력창·끄기, 저장 폴더 지정, 자료 받기, 폴더 열기, 진행 기록. 작업은 page.run_thread로 별도 스레드에서 돌리고 print 출력을 LineWriter로 진행 기록에 옮김). pyproject에 `kgu-noti-gui` 실행 명령 추가. 터미널 입력을 auth.py에서 cli.py로 옮김(login은 wait_for_user 함수를 받고, enable_auto_login은 Credentials를 받음). cli.py의 오류 안내를 friendly_errors()로 묶어 GUI도 같이 씀. credentials.py에 키체인을 열지 않고 아이디만 읽는 auto_login_username 추가. tests/test_gui.py, test_credentials.py에 테스트 추가. README에 GUI 실행법, plan.md에 결정 추가
+- 확인: ruff format·check 통과, pytest 30개 통과, `kgu-noti --help` 정상. `uv run kgu-noti-gui`로 창이 오류 없이 뜨는 것 확인(처음 실행 때 버튼 내용 없음 검증 오류를 고침). 창 안에서 로그인·자료 받기 버튼을 실제로 눌러 보는 것은 못 함
+- 결정: GUI 라이브러리는 Flet(사용자 선택), 첫 범위는 로그인 관리와 자료 받기 + 진행 기록(사용자 선택)
+
+### 2026-11-06 16:25
+- 요청: 명령줄은 터미널에서 쓰고, GUI는 더블클릭으로 바로 실행할 수 있게 실행 파일 만들기
+- 변경: 프로젝트 폴더에 맥 실행기 KGU_Noti.app 추가(Contents/Info.plist, Contents/MacOS/KGU_Noti 셸 스크립트: uv를 흔한 설치 위치에서 찾아 `uv run kgu-noti-gui`를 백그라운드로 실행, 출력은 ~/.kgu_noti/gui.log, 8초 안에 실패로 끝나면 오류 창. LSUIElement로 실행기 자체는 Dock에 안 뜸). 윈도우 실행기 KGU_Noti.bat 추가(uvw가 있으면 명령 창 없이, 없으면 uv를 최소화 창으로 실행). .gitattributes 추가(*.bat은 CRLF). README의 GUI 사용법 갱신
+- 확인: `open KGU_Noti.app`으로 실행해 GUI 창(Flet)과 kgu-noti-gui 프로세스가 뜨는 것 확인(터미널 PATH 없이 실행되는 상황). Info.plist는 plutil 검사 통과. 윈도우 .bat은 윈도우가 없어 실행해 보지 못함
+- 결정: 독립 실행 파일(.exe/.app 빌드) 대신 프로젝트 폴더의 uv를 부르는 바로가기 실행기로 만듦(사용자 선택). 코드 수정이 바로 반영되고 빌드가 필요 없어서
+
+### 2026-11-06 16:40
+- 요청: .gitattributes 역할 설명, GUI·실행기 작업 커밋·푸시
+- 변경: feat/gui에서 `uv version --bump minor`(0.3.1 → 0.4.0) 후 GUI(gui.py)·실행기(KGU_Noti.app, KGU_Noti.bat)·.gitattributes·관련 리팩터링을 한 커밋으로 묶어 origin/feat/gui에 푸시. main에는 푸시하지 않음
+- 확인: 커밋 전 ruff format·check 통과, pytest 30개 통과(직전 실행)
