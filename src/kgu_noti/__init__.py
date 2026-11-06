@@ -1,4 +1,4 @@
 """경기대학교 LMS 도우미.
 
-명령줄 사용법은 kgu_noti/cli.py를 참고한다.
+실행: `uv run kgu-noti` (프로그램 창이 열린다. 화면은 gui.py)
 """

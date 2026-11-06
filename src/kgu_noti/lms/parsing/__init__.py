@@ -4,4 +4,5 @@
 - names.py: 파일·폴더 이름 만들기
 - materials.py: 강의 자료 고르기 (PPT·PDF 중복 처리)
 - articles.py: 게시글 본문 글자에서 정보 꺼내기 (작성일)
+- attendance.py: 출석 현황·영상 강의 목록 합치기, 마크다운·JSON 만들기
 """

@@ -17,15 +17,18 @@ def is_browser_missing(error_message: str) -> bool:
     return _BROWSER_MISSING_MESSAGE in error_message
 
 
-def launch_browser(playwright: Playwright, headless: bool) -> Browser:
-    """설정에 맞춰 Chromium을 실행한다.
+def launch_browser(playwright: Playwright) -> Browser:
+    """설정에 맞춰 Chromium을 창을 띄워서 실행한다.
+
+    창 없는(headless) 브라우저에는 LMS가 응답하지 않아서 항상 창을 띄운다.
+    (2026-11-06 확인: 창 없이는 첫 화면에서 60초 시간 초과, 창을 띄우면 같은 과목을 20초에 받음)
 
     Chromium이 설치되지 않았으면 BrowserNotInstalledError를 낸다.
     (`uv sync`는 Playwright 패키지만 설치하고, 브라우저는 PC마다 따로 받아야 한다.)
     """
     args = ["--no-proxy-server"] if BYPASS_SYSTEM_PROXY else []
     try:
-        return playwright.chromium.launch(headless=headless, args=args)
+        return playwright.chromium.launch(headless=False, args=args)
     except PlaywrightError as error:
         if is_browser_missing(str(error)):
             raise BrowserNotInstalledError() from None

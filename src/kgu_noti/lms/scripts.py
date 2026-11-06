@@ -54,3 +54,90 @@ ARTICLE_TEXT = """
   return document.body.innerText;
 }
 """
+
+# 과목 첫 화면의 '진도현황' 칸: 주차별 출석 상태와 합계. 칸이 없는 과목이면 null.
+# weeks: [{week: '4', status: '출석'}, ...]  ('-'는 출석 대상이 아닌 주차)
+# counts: ['출석 3', '결석 1', '지각 0']
+ATTENDANCE_SUMMARY = r"""
+() => {
+  const box = document.querySelector('.user_attendance_table');
+  if (!box) return null;
+  const weeks = Array.from(box.querySelectorAll('li.attendance_section')).map(li => {
+    const copy = li.cloneNode(true);
+    const number = copy.querySelector('.sname');
+    const week = number ? number.textContent.trim() : '';
+    if (number) number.remove();  // 남은 글자가 상태(출석·결석·지각·-)
+    return { week, status: copy.textContent.trim() };
+  });
+  const counts = Array.from(box.querySelectorAll('.att_count p'))
+    .map(p => p.textContent.replace(/\s+/g, ' ').trim());
+  return { weeks, counts };
+}
+"""
+
+# 과목 첫 화면의 영상 강의 전부 (콘텐츠제작도구 xncommons, 동영상 vod). 출석 대상이 아닌 영상도 포함.
+# [{section: '4주차 [9월22일 - 9월28일]', title: '입문4',
+#   url: '.../mod/xncommons/view.php?id=...',       (영상 페이지)
+#   viewer_url: '.../mod/xncommons/viewer.php?i=...', (영상을 누르면 열리는 재생 창)
+#   period: '2026-09-22 00:00:00 ~ 2026-09-27 23:59:59', length: '23:34'}, ...]
+# 기간·길이는 영상 옆의 '출석인정기간 : <기간>, <길이>'에서 읽는다.
+COURSE_VIDEOS = r"""
+() => Array.from(document.querySelectorAll(
+    '#region-main li.activity.modtype_xncommons, #region-main li.activity.modtype_vod'
+  )).map(li => {
+  const link = li.querySelector('.activityinstance a');
+  const name = li.querySelector('.instancename');
+  let title = '';
+  if (name) {
+    const copy = name.cloneNode(true);
+    copy.querySelectorAll('.accesshide').forEach(e => e.remove());
+    title = copy.textContent.trim();
+  }
+  const opener = link ? (link.getAttribute('onclick') || '').match(/window\.open\('([^']+)'/) : null;
+  const period = li.querySelector('.displayoptions .text-ubstrap');
+  const length = li.querySelector('.displayoptions .text-info');  // 예: ', 02:28:06'
+  const section = li.closest('li.section');
+  return {
+    section: section ? (section.getAttribute('aria-label') || '').trim() : '',
+    title,
+    url: link ? link.href : '',
+    viewer_url: opener ? opener[1] : '',
+    period: period ? period.textContent.trim() : '',
+    length: length ? length.textContent.replace(/^[\s,]+/, '').trim() : '',
+  };
+})
+"""
+
+# 온라인출석부(report/ubcompletion) 표: 출석 대상 영상마다 한 줄. 표가 없으면 null.
+# 한 주차에 영상이 여러 개면 주차 번호·주차 출석 칸이 여러 줄에 걸쳐(rowspan) 있어서,
+# 칸이 6개인 줄에서 주차를 기억해 두고 칸이 4개인 다음 줄들에 이어 붙인다.
+# 페이지 위쪽의 개인정보 표와 열람 기록(IP 주소) 표는 읽지 않는다.
+LECTURE_PROGRESS = r"""
+() => {
+  const table = document.querySelector('table.user_progress_table');
+  if (!table) return null;
+  const rows = [];
+  let week = '';
+  for (const tr of table.querySelectorAll('tr')) {
+    const cells = Array.from(tr.querySelectorAll('td'));
+    if (cells.length === 0) continue;  // 머리글 줄
+    if (cells.length === 6) {
+      week = cells[0].textContent.trim();
+      cells.shift();
+      cells.pop();
+    }
+    // 이제 cells = [강의 자료, 출석인정 요구시간, 총 학습시간, 출석]
+    const title = cells[0].textContent.trim();
+    if (!title) continue;  // 영상이 없는 주차
+    const button = cells[2].querySelector('button');
+    // 버튼 title 예: '입문4 (2026-09-22 00:00:00 ~ 2026-09-27 23:59:59)'
+    const period = button ? (button.title || '').match(/\(([^()]*~[^()]*)\)\s*$/) : null;
+    rows.push({
+      week, title,
+      attended: cells[3].textContent.trim(),
+      period: period ? period[1].trim() : '',
+    });
+  }
+  return rows;
+}
+"""

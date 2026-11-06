@@ -40,7 +40,7 @@ def fake_keyring(monkeypatch: pytest.MonkeyPatch) -> dict[tuple[str, str], str]:
     return store
 
 
-def test_auto_login_is_off_by_default(tmp_path: Path, fake_keyring: dict) -> None:
+def test_no_account_saved_by_default(tmp_path: Path, fake_keyring: dict) -> None:
     assert load_credentials(tmp_path / "auto_login.json") is None
 
 
@@ -73,3 +73,15 @@ def test_auto_login_username(tmp_path: Path, fake_keyring: dict) -> None:
     assert auto_login_username(settings) is None
     save_credentials(Credentials("202600000", "example-pw"), settings)
     assert auto_login_username(settings) == "202600000"
+
+
+def test_saving_other_username_removes_old_password(
+    tmp_path: Path, fake_keyring: dict
+) -> None:
+    settings = tmp_path / "auto_login.json"
+    save_credentials(Credentials("202600000", "old-pw"), settings)
+    save_credentials(Credentials("202611111", "new-pw"), settings)
+
+    # 예전 아이디의 비밀번호가 보관함에 남지 않는다.
+    assert list(fake_keyring.values()) == ["new-pw"]
+    assert load_credentials(settings) == Credentials("202611111", "new-pw")

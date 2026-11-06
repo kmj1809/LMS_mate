@@ -1,6 +1,6 @@
 [project]
 name = "kgu-noti"
-version = "0.4.0"
+version = "0.7.0"
 description = "KGU notification system"
 readme = "README.md"
 authors = [
@@ -14,8 +14,8 @@ dependencies = [
 ]
 
 [project.scripts]
-kgu-noti = "kgu_noti.cli:main"
-kgu-noti-gui = "kgu_noti.gui:main"
+kgu-noti = "kgu_noti.gui:main"
+kgu-noti-gui = "kgu_noti.gui:main"  # 예전 실행기·바로 가기용 (kgu-noti와 같음)
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
