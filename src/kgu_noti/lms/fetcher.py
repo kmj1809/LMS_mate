@@ -4,6 +4,7 @@
     <저장폴더>/<과목>/강의계획서/  → collectors/syllabus.py
     <저장폴더>/<과목>/공지사항/    → collectors/notices.py
     <저장폴더>/<과목>/자료/<주차>/ → collectors/materials.py
+    <저장폴더>/<과목>/출석현황.md, data.json → collectors/attendance.py
 """
 
 from pathlib import Path
@@ -13,6 +14,10 @@ from playwright.sync_api import BrowserContext
 from kgu_noti.config import LMS_BASE_URL
 from kgu_noti.lms import scripts
 from kgu_noti.lms.client import LmsClient
+from kgu_noti.lms.collectors.attendance import (
+    read_course_page_attendance,
+    save_attendance,
+)
 from kgu_noti.lms.collectors.materials import save_material
 from kgu_noti.lms.collectors.notices import save_board
 from kgu_noti.lms.collectors.syllabus import save_syllabus
@@ -71,6 +76,8 @@ class LmsFetcher:
         client.downloaded.load(course_dir)
         course_html = client.page.content()
         links = client.collect_links()
+        # 다른 페이지로 이동하기 전에, 과목 첫 화면의 진도현황과 영상 강의 목록을 읽어 둔다.
+        course_page_attendance = read_course_page_attendance(client)
         boards, materials = _split_course_links(links)
 
         save_syllabus(client, course_html, links, course_dir / "강의계획서")
@@ -87,6 +94,8 @@ class LmsFetcher:
         for material in chosen:
             week = sanitize_filename(material.section) if material.section else "기타"
             client.run_safely(save_material, material, course_dir / "자료" / week)
+
+        save_attendance(client, course_id, course_page_attendance, course_dir)
 
 
 def _split_course_links(

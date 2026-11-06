@@ -113,3 +113,31 @@
 - 요청: .gitattributes 역할 설명, GUI·실행기 작업 커밋·푸시
 - 변경: feat/gui에서 `uv version --bump minor`(0.3.1 → 0.4.0) 후 GUI(gui.py)·실행기(KGU_Noti.app, KGU_Noti.bat)·.gitattributes·관련 리팩터링을 한 커밋으로 묶어 origin/feat/gui에 푸시. main에는 푸시하지 않음
 - 확인: 커밋 전 ruff format·check 통과, pytest 30개 통과(직전 실행)
+
+### 2026-11-06 17:25
+- 요청: 크롤링할 때 과목 화면의 진도현황(출석·결석 현황)도 확인해 저장
+- 변경: feat/gui 위에 feat/attendance 브랜치 생성(feat/gui가 아직 main 병합 전이라). scripts.py에 ATTENDANCE_SUMMARY(과목 첫 화면 .user_attendance_table의 주차별 상태·합계와 각 영상의 출석인정기간)·LECTURE_PROGRESS(온라인출석부 table.user_progress_table, rowspan 처리) 추가. lms/parsing/attendance.py 추가(WeekStatus·LectureProgress, short_period·period_end·still_open, format_attendance_markdown: 아직 볼 수 있는 미출석 강의와 기간 지난 강의를 나눠 맨 위에 표시). lms/collectors/attendance.py 추가(<과목>/출석현황.md 저장, 아직 안 본 강의는 진행 기록에 알림). fetcher.py가 과목 첫 화면에서 진도현황을 읽고 마지막에 저장. tests/lms/parsing/test_attendance.py 추가. README 저장 구조 갱신
+- 확인: ruff format·check 통과, pytest 34개 통과. 저장된 세션으로 실제 8개 과목에서 출석 현황만 따로 실행해 확인(진도현황 없는 2개 과목은 건너뜀, 62412의 9주차 미시청 강의가 '아직 안 본 강의(11-08 23:59까지)'로 표시됨). 결과는 임시 폴더에 저장했고 KGU_LMS에는 쓰지 않음. 전체 fetch는 돌려 보지 않음
+- 결정: 온라인출석부 페이지의 개인정보 표(학번·이름·휴대전화)와 열람 기록 표(IP 주소)는 저장하지 않음
+
+### 2026-11-06 18:50
+- 요청: 영상 강의마다 영상 길이(필요 시간 아님)를 강의 개요 화면에서 가져오고, 강의 영상별의 필요 시간·학습 시간은 빼기
+- 변경: scripts.py ATTENDANCE_SUMMARY가 영상 옆 '출석인정기간 : <기간>, <길이>'의 .text-info에서 길이를 읽어 lecture_info(기간·길이)로 돌려줌. LECTURE_PROGRESS에서 요구 시간·학습 시간 읽기 삭제. parsing/attendance.py의 LectureProgress에서 required_time·studied_time 빼고 length 추가, 강의 영상별 표를 '주차 | 강의 | 출석 인정 기간 | 영상 길이 | 출석'으로, 안 본 강의 목록도 '학습/필요' 대신 '영상 길이'로 바꿈. collectors/attendance.py가 과목 첫 화면 값으로 길이와 빠진 기간을 채움. 테스트·README 문구 갱신
+- 확인: ruff format·check 통과, pytest 34개 통과. 실제 8개 과목에서 다시 실행해 영상 길이 확인(심화프로그래밍 '2주차 강의(출석 X)' → 02:28:06, 사용자 예시와 같음). 결과는 임시 폴더에 저장
+
+### 2026-11-06 18:55
+- 요청: 출석현황.md를 지우고 자료 받기를 다시 했는데 내용이 안 바뀜, 코드 확인
+- 변경: 코드 변경 없음
+- 확인: 원인은 18:27에 실행된 GUI가 수정 전 코드를 메모리에 올린 채로 18:48에 파일을 다시 쓴 것(프로세스 시작 시각과 파일 저장 시각으로 확인). `uv run kgu-noti fetch --course 62412`로 다시 받아 새 형식(영상 길이 열)으로 저장되는 것 확인. 코드를 고친 뒤에는 GUI를 다시 켜야 반영된다고 안내
+
+### 2026-11-06 19:05
+- 요청: 온라인출석부까지 들어가지 않고 강의개요(과목 첫 화면)만으로 출석 정보를 받을 수 없는지
+- 변경: 코드 변경 없음
+- 확인: 과목 첫 화면 HTML에서 본 영상(입문4)과 안 본 영상(입문9-10)의 활동 항목을 비교. 제목·기간·길이 외에 완료 표시가 없어 영상별 출석 O/X는 첫 화면에서 알 수 없음(주차별 출석만 있음)
+- 결정: 영상별 출석을 정확히 알기 위해 지금처럼 과목마다 온라인출석부를 한 번 더 연다(사용자 선택)
+
+### 2026-11-06 19:15
+- 요청: 나중에 영상 자동 보기 기능에 쓰도록 영상 강의 링크도 저장, 출석 인정이 안 되는 영상 강의도 가져오기
+- 변경: 영상 목록의 기준을 온라인출석부에서 과목 첫 화면으로 바꿈. scripts.py에 COURSE_VIDEOS 추가(xncommons·vod 활동 전부: 주차, 제목, 영상 페이지 url, onclick의 재생 창 viewer_url, 기간, 길이), ATTENDANCE_SUMMARY는 주차별 출석·합계만, LECTURE_PROGRESS는 주차·제목·O/X·기간만 읽음. parsing/attendance.py 재작성(VideoLecture·AttendanceRow, merge_attendance로 제목 기준 합치기 — 온라인출석부에 없는 영상은 attended=None, 첫 화면에 없는 출석부 줄은 링크 없이 뒤에 붙임, week_label·split_period·length_to_seconds, 마크다운은 제목에 링크·출석 '-' 표시, attendance_data로 JSON 구조 생성). collectors/attendance.py가 출석현황.md와 data.json을 함께 저장, 진도현황이 없는 과목도 영상이 있으면 저장. fetcher 연결, 테스트·README 갱신
+- 확인: ruff format·check 통과, pytest 37개 통과. 실제 8개 과목에서 실행(임시 폴더 저장): 컴퓨터과학개론 3교시 영상 2개·심화프로그래밍 해설 영상 6개가 '-'로, 진도현황 없는 교수학습개발센터 과목 영상 41개·1개도 저장됨. 온라인출석부 줄이 모두 첫 화면 영상과 맞춰져 링크 없는 항목 0개
+- 결정: 프로그램용 데이터는 data.json(키 영어, 날짜 ISO, 길이 초, 출석 true/false/null)으로 저장하고 md는 사람용으로 둠
