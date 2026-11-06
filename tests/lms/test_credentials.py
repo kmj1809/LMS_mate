@@ -12,6 +12,7 @@ from keyring.errors import PasswordDeleteError
 
 from kgu_noti.lms.credentials import (
     Credentials,
+    auto_login_username,
     delete_credentials,
     load_credentials,
     save_credentials,
@@ -65,3 +66,10 @@ def test_delete(tmp_path: Path, fake_keyring: dict) -> None:
 
 def test_password_hidden_in_repr() -> None:
     assert "example-pw" not in repr(Credentials("202600000", "example-pw"))
+
+
+def test_auto_login_username(tmp_path: Path, fake_keyring: dict) -> None:
+    settings = tmp_path / "auto_login.json"
+    assert auto_login_username(settings) is None
+    save_credentials(Credentials("202600000", "example-pw"), settings)
+    assert auto_login_username(settings) == "202600000"
