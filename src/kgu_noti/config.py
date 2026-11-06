@@ -18,6 +18,19 @@ DEFAULT_SAVE_DIR = PROJECT_DIR / "KGU_LMS"
 # 로그인 세션(쿠키)을 저장하는 파일. 비밀번호와 같은 수준으로 민감하므로 저장소 밖에 둔다.
 STATE_FILE = Path.home() / ".kgu_noti" / "state.json"
 
+# LMS 로그인 페이지 (자동 로그인이 아이디·비밀번호를 입력하는 곳)
+LMS_LOGIN_URL = f"{LMS_BASE_URL}/login/index.php"
+
+# 자동 로그인 설정 파일. 아이디만 들어 있고, 이 파일이 있으면 자동 로그인이 켜진 것이다.
+# 비밀번호는 여기 두지 않고 운영체제 보관함(맥: 키체인, 윈도우: 자격 증명 관리자)에 둔다.
+AUTO_LOGIN_FILE = Path.home() / ".kgu_noti" / "auto_login.json"
+
+# 운영체제 보관함에 비밀번호를 저장할 때 쓰는 이름
+KEYRING_SERVICE = "kgu-noti"
+
+# 자동 로그인 버튼을 누른 뒤 로그인 페이지를 벗어나기까지 기다리는 최대 시간(밀리초)
+LOGIN_TIMEOUT_MS = 30_000
+
 # 학교 서버에 부담을 주지 않도록 요청 사이에 쉬는 시간(초)
 REQUEST_DELAY_SECONDS = 0.5
 

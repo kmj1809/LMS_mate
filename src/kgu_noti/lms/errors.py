@@ -11,3 +11,7 @@ class BlockedError(RuntimeError):
 
 class BrowserNotInstalledError(RuntimeError):
     """Playwright용 Chromium이 이 PC에 아직 설치되지 않은 경우."""
+
+
+class LoginFailedError(RuntimeError):
+    """자동 로그인에서 아이디·비밀번호를 넣었는데도 로그인 페이지를 벗어나지 못한 경우."""

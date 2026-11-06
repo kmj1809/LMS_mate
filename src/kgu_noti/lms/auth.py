@@ -1,18 +1,37 @@
-"""LMS 로그인: 사용자가 브라우저에서 직접 로그인하고, 그 세션(쿠키)을 파일로 저장한다.
+"""LMS 로그인과 로그인 세션(쿠키) 저장.
 
-비밀번호는 프로그램이 전혀 다루지 않는다.
+두 가지 방식이 있다.
+- 직접 로그인(기본): 사용자가 브라우저에서 로그인하고, 세션만 파일로 저장한다.
+  이 방식에서는 프로그램이 비밀번호를 전혀 다루지 않는다.
+- 자동 로그인(켠 경우만): 운영체제 보관함에 저장한 아이디·비밀번호로 로그인 화면을 채운다.
 """
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from playwright.sync_api import sync_playwright
+import getpass
 
-from kgu_noti.config import LMS_BASE_URL, STATE_FILE
+from playwright.sync_api import BrowserContext, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+from kgu_noti.config import (
+    LMS_BASE_URL,
+    LMS_LOGIN_URL,
+    LOGIN_TIMEOUT_MS,
+    STATE_FILE,
+)
 from kgu_noti.lms.browser import launch_browser, open_context
+from kgu_noti.lms.credentials import Credentials, save_credentials
+from kgu_noti.lms.errors import LoginFailedError
 from kgu_noti.lms.parsing.links import is_login_url
 
 
+def save_session(context: BrowserContext) -> None:
+    """로그인된 브라우저의 세션(쿠키)을 STATE_FILE에 저장한다."""
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    context.storage_state(path=STATE_FILE)
+    STATE_FILE.chmod(0o600)  # 본인 계정만 읽을 수 있게
+
+
 def login() -> None:
-    """브라우저 창을 띄워 로그인을 기다린 뒤 세션을 STATE_FILE에 저장한다."""
+    """브라우저 창을 띄워 사용자가 직접 로그인하기를 기다린 뒤 세션을 저장한다."""
     with sync_playwright() as playwright:
         browser = launch_browser(playwright, headless=False)
         context = open_context(browser)
@@ -32,9 +51,49 @@ def login() -> None:
                 "아직 로그인 페이지에 있습니다. 로그인이 안 됐을 수 있으니 확인해 주세요."
             )
 
-        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        context.storage_state(path=STATE_FILE)
-        STATE_FILE.chmod(0o600)  # 본인 계정만 읽을 수 있게
+        save_session(context)
         browser.close()
 
     print(f"로그인 세션을 저장했습니다: {STATE_FILE}")
+
+
+def log_in_with_password(context: BrowserContext, credentials: Credentials) -> None:
+    """로그인 화면에 아이디·비밀번호를 넣고 로그인한 뒤 세션을 저장한다.
+
+    로그인 페이지를 벗어나지 못하면(비밀번호 오류 등) LoginFailedError를 낸다.
+    """
+    page = context.new_page()
+    try:
+        page.goto(LMS_LOGIN_URL, wait_until="domcontentloaded")
+        page.fill("#username", credentials.username)
+        page.fill("#password", credentials.password)
+        page.click("button[type=submit]")
+        try:
+            page.wait_for_url(
+                lambda url: not is_login_url(url), timeout=LOGIN_TIMEOUT_MS
+            )
+        except PlaywrightTimeoutError:
+            raise LoginFailedError(
+                "자동 로그인에 실패했습니다. 아이디·비밀번호를 확인해 주세요."
+            ) from None
+        save_session(context)
+    finally:
+        page.close()
+
+
+def enable_auto_login() -> None:
+    """아이디·비밀번호를 입력받아 실제로 로그인해 보고, 성공하면 보관함에 저장한다."""
+    username = input("LMS 아이디: ").strip()
+    password = getpass.getpass("LMS 비밀번호 (입력해도 화면에 보이지 않습니다): ")
+    credentials = Credentials(username, password)
+
+    # 틀린 비밀번호를 저장하지 않도록, 로그인에 성공한 뒤에만 저장한다.
+    with sync_playwright() as playwright:
+        browser = launch_browser(playwright, headless=False)
+        try:
+            log_in_with_password(open_context(browser), credentials)
+        finally:
+            browser.close()
+
+    save_credentials(credentials)
+    print("자동 로그인을 켰습니다. 비밀번호는 운영체제 보관함에 저장했습니다.")
