@@ -1,7 +1,7 @@
-"""GUI 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기)과 오류 메시지 정리.
+"""화면 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기)과 오류 메시지 정리.
 
-화면(gui.py)과 분리해 두어서, 화면 없이도 테스트·재사용할 수 있다.
-작업 중 사용자에게 보여 줄 문제는 JobError(메시지)로 알리고, gui.py가 진행 기록에 적는다.
+화면(gui/)과 분리해 두어서, 화면 없이도 테스트·재사용할 수 있다.
+작업 중 사용자에게 보여 줄 문제는 JobError(메시지)로 알리고, 화면이 진행 기록에 적는다.
 """
 
 import re
@@ -23,6 +23,7 @@ from kgu_noti.lms.errors import (
     SessionExpiredError,
 )
 from kgu_noti.lms.fetcher import LmsFetcher
+from kgu_noti.settings import LoginMethod
 
 
 class JobError(Exception):
@@ -53,15 +54,24 @@ def parse_course_ids(text: str) -> list[str] | None:
     return ids or None
 
 
-def fetch(course_ids: list[str] | None, save_dir: Path) -> None:
-    """저장된 세션(쿠키)으로 자료를 받는다. course_ids가 None이면 전체 과목.
+def fetch(
+    course_ids: list[str] | None, save_dir: Path, login_method: LoginMethod
+) -> None:
+    """자료를 받는다. course_ids가 None이면 전체 과목.
 
-    자동 로그인을 켰다면, 세션이 없거나 만료됐을 때 저장된 아이디·비밀번호로 다시 로그인한다.
+    - 자동 로그인: 저장된 세션(쿠키)이 있으면 쓰고, 없거나 만료되면 저장한 계정으로 로그인한다.
+    - 직접 로그인: 저장된 세션만 쓴다. 없거나 만료되면 설정에서 다시 로그인하라고 알린다.
     """
-    credentials = load_credentials()
-    if not STATE_FILE.exists() and credentials is None:
+    credentials = None
+    if login_method == "auto":
+        credentials = load_credentials()
+        if credentials is None:
+            raise JobError(
+                "자동 로그인할 계정이 없습니다. 설정에서 LMS 아이디·비밀번호를 저장하세요."
+            )
+    elif not STATE_FILE.exists():
         raise JobError(
-            "저장된 로그인 세션이 없습니다. 먼저 '직접 로그인'이나 '자동 로그인 켜기'를 하세요."
+            "저장된 로그인 세션이 없습니다. 설정에서 '브라우저에서 로그인'을 하세요."
         )
 
     with sync_playwright() as playwright:
@@ -78,7 +88,7 @@ def fetch(course_ids: list[str] | None, save_dir: Path) -> None:
             except SessionExpiredError:
                 if credentials is None:
                     raise JobError(
-                        "로그인 세션이 만료되었습니다. '직접 로그인'을 다시 하세요."
+                        "로그인 세션이 만료되었습니다. 설정에서 '브라우저에서 로그인'을 다시 하세요."
                     ) from None
                 # 다시 로그인한 뒤 처음부터 돈다. 이미 받은 파일·글은 건너뛰므로 이어받기와 같다.
                 print("\n로그인 세션이 만료되어 자동 로그인 후 이어서 받습니다.")
@@ -86,7 +96,7 @@ def fetch(course_ids: list[str] | None, save_dir: Path) -> None:
                 LmsFetcher(context, save_dir).fetch_all(course_ids)
         except LoginFailedError as error:
             raise JobError(
-                f"{error}\n비밀번호를 바꿨다면 자동 로그인을 껐다가 다시 켜 주세요."
+                f"{error}\n비밀번호를 바꿨다면 설정에서 계정을 다시 저장하세요."
             ) from None
         except BlockedError as error:
             raise JobError(f"{error}\n잠시 뒤에 다시 시도해 보세요.") from None

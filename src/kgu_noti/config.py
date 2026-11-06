@@ -21,7 +21,10 @@ STATE_FILE = Path.home() / ".kgu_noti" / "state.json"
 # LMS 로그인 페이지 (자동 로그인이 아이디·비밀번호를 입력하는 곳)
 LMS_LOGIN_URL = f"{LMS_BASE_URL}/login/index.php"
 
-# 자동 로그인 설정 파일. 아이디만 들어 있고, 이 파일이 있으면 자동 로그인이 켜진 것이다.
+# 프로그램 설정 파일 (로그인 방식 등). 설정 화면에서 바꾼 값이 저장된다.
+SETTINGS_FILE = Path.home() / ".kgu_noti" / "settings.json"
+
+# 자동 로그인 계정 파일. 아이디만 들어 있고, 이 파일이 있으면 계정이 저장된 것이다.
 # 비밀번호는 여기 두지 않고 운영체제 보관함(맥: 키체인, 윈도우: 자격 증명 관리자)에 둔다.
 AUTO_LOGIN_FILE = Path.home() / ".kgu_noti" / "auto_login.json"
 

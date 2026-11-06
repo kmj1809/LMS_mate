@@ -153,3 +153,26 @@
 - 변경: src/kgu_noti/lms/browser.py의 launch_browser에서 headless 인자를 없애고 항상 창을 띄우게 함(이유와 테스트 결과를 docstring에 기록). jobs.py·auth.py 호출부 정리
 - 확인: 과목 62412를 임시 폴더로 받는 스크립트로 비교. 헤드리스는 LMS 첫 화면에서 60초 시간 초과로 실패, 창을 띄운 경우 20초에 성공. ruff format·check 통과, pytest 44개 통과
 - 결정: 헤드리스는 다시 넣지 않는다 (LMS가 창 없는 브라우저에 응답하지 않음)
+
+### 2026-11-06 21:02
+- 요청: 자동 로그인을 기본으로·쿠키 사용은 사용자 설정으로, 로그인 설정을 따로 만든 설정 화면으로, GUI 폴더 구조 정리
+- 변경: settings.py(새, ~/.kgu_noti/settings.json에 login_method 저장, 기본 "auto") 추가, config.py에 SETTINGS_FILE. jobs.fetch가 login_method를 받아 자동(계정 필수·세션 만료 시 재로그인)/직접(세션 필수) 구분. credentials.py는 다른 아이디로 저장하면 예전 비밀번호를 보관함에서 지움. gui.py를 gui/ 폴더로 나눔: app.py(왼쪽 메뉴·진행 기록·run_job), fetch_view.py, settings_view.py(로그인 방식 선택, 계정 저장·지우기, 브라우저에서 로그인, 세션 지우기), widgets.py(section_card 등으로 들여쓰기 줄임). 로그인 준비가 안 됐으면 설정 탭에서 시작. auth.py 설명 수정. README 사용 순서·로그인 방식·문제 해결·개발 구조 갱신. 테스트: tests/test_settings.py, test_jobs.py·test_credentials.py 추가분, tests/test_gui.py → tests/gui/test_widgets.py
+- 확인: ruff format·check 통과, pytest 49개 통과. uv run kgu-noti로 창이 15초 이상 오류 없이 떠 있는 것 확인 (버튼 동작과 화면 모양은 직접 확인 못 함)
+- 결정: 로그인 방식은 설정에서 선택(자동 기본, 직접은 쿠키만). 설정은 왼쪽 메뉴 탭, 진행 기록은 탭 공용
+
+### 2026-11-06 21:42
+- 요청: LMS 비밀번호 입력창에서 영어로 바꾸거나 영어만 입력되게
+- 변경: gui/widgets.py에 keep_english_only(ASCII 영어·숫자·기호만 남김) 추가. gui/settings_view.py 비밀번호 칸에 안내 문구(한/영 키)와 on_change 추가: 한글이 들어오면 지우고 칸 아래에 빨간 안내 표시. tests/gui/test_widgets.py에 테스트 2개
+- 확인: ruff format·check 통과, pytest 51개 통과. Flet TextField에 helper·error 값이 들어가는 것 확인 (실제 창에서 한글 입력은 직접 확인 못 함)
+- 결정: 운영체제 한/영 상태를 프로그램이 직접 바꾸지 않는다 (Flet에 기능이 없고, 운영체제마다 다른 추가 라이브러리가 필요해서). 대신 영어 외 글자를 걸러 낸다
+
+### 2026-11-06 21:45
+- 요청: 비밀번호 칸이 아래 안내 글자 때문에 위로 밀려 아이디 칸과 높이가 안 맞는 문제 고치기
+- 변경: gui/settings_view.py에서 아이디·비밀번호 칸이 있는 줄을 위쪽 기준 정렬(vertical_alignment=START)로 바꿈
+- 확인: ruff format·check 통과, pytest 51개 통과 (화면 모양은 직접 확인 못 함)
+
+### 2026-11-06 21:48
+- 요청: 자료 받기 탭의 저장 위치 입력칸을 설정 탭으로 옮기기
+- 변경: settings.py에 save_dir(기본 DEFAULT_SAVE_DIR)과 save_path() 추가. gui/settings_view.py에 '저장 위치' 카드(입력하면 바로 저장, 폴더 열기, 기본 폴더로). gui/fetch_view.py는 입력칸 대신 현재 저장 위치를 글자로 보여 주고 받기·폴더 열기에 설정값 사용. gui/app.py는 탭을 열 때마다 그 탭을 refresh해 다른 탭에서 바꾼 설정 반영. README 사용 순서·저장 파일 표 갱신. tests/test_settings.py 테스트 추가
+- 확인: ruff format·check 통과, pytest 53개 통과. uv run kgu-noti로 창이 15초 이상 오류 없이 떠 있는 것 확인 (화면 모양은 직접 확인 못 함)
+- 결정: 저장 위치는 설정 값으로 저장해 다음 실행에도 유지
