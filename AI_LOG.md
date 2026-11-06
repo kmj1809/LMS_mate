@@ -90,3 +90,9 @@
 - 요청: 자동 로그인 커밋하고 전부 푸시
 - 변경: feat/auto-login에서 `uv version --bump minor`(0.2.2 → 0.3.0) 후 커밋 b3a6e67. feat/notice-folder-name·feat/auto-login 두 브랜치를 origin에 푸시(fix/browser-install-guide는 이미 원격과 같음). main에는 병합·푸시하지 않음
 - 확인: 사용자가 실제 자동 로그인 동작 확인. 푸시 후 두 브랜치가 원격을 추적하는지 확인
+
+### 2026-11-06 11:15
+- 요청: README 작성하고 3.1로 푸시
+- 변경: README.md 전체 정리(소개, 기능 체크리스트, 처음 설정, 사용법·옵션, 저장 구조, 자동 로그인, 문제 해결 표, Python 버전, 개발용 폴더 구조·검증 명령). 작업 중 로컬이 main(0.3.0 병합 완료)으로 바뀌어 있어, main 기준 새 브랜치 docs/readme에서 `uv version --bump patch`(0.3.0 → 0.3.1) 후 커밋·푸시. main에는 푸시하지 않음
+- 확인: README의 동작 설명(PDF 우선, 저장 구조, 옵션)을 코드와 대조. 코드 변경이 없어 ruff·pytest는 다시 돌리지 않음
+- 결정: 문서만 바뀐 작업은 버전을 올리지 않는 규칙이지만 사용자 요청대로 0.3.1로 올림("3.1"을 0.3.1로 해석)

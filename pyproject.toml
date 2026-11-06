@@ -1,6 +1,6 @@
 [project]
 name = "kgu-noti"
-version = "0.3.0"
+version = "0.3.1"
 description = "KGU notification system"
 readme = "README.md"
 authors = [
