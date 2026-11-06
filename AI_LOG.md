@@ -141,3 +141,15 @@
 - 변경: 영상 목록의 기준을 온라인출석부에서 과목 첫 화면으로 바꿈. scripts.py에 COURSE_VIDEOS 추가(xncommons·vod 활동 전부: 주차, 제목, 영상 페이지 url, onclick의 재생 창 viewer_url, 기간, 길이), ATTENDANCE_SUMMARY는 주차별 출석·합계만, LECTURE_PROGRESS는 주차·제목·O/X·기간만 읽음. parsing/attendance.py 재작성(VideoLecture·AttendanceRow, merge_attendance로 제목 기준 합치기 — 온라인출석부에 없는 영상은 attended=None, 첫 화면에 없는 출석부 줄은 링크 없이 뒤에 붙임, week_label·split_period·length_to_seconds, 마크다운은 제목에 링크·출석 '-' 표시, attendance_data로 JSON 구조 생성). collectors/attendance.py가 출석현황.md와 data.json을 함께 저장, 진도현황이 없는 과목도 영상이 있으면 저장. fetcher 연결, 테스트·README 갱신
 - 확인: ruff format·check 통과, pytest 37개 통과. 실제 8개 과목에서 실행(임시 폴더 저장): 컴퓨터과학개론 3교시 영상 2개·심화프로그래밍 해설 영상 6개가 '-'로, 진도현황 없는 교수학습개발센터 과목 영상 41개·1개도 저장됨. 온라인출석부 줄이 모두 첫 화면 영상과 맞춰져 링크 없는 항목 0개
 - 결정: 프로그램용 데이터는 data.json(키 영어, 날짜 ISO, 길이 초, 출석 true/false/null)으로 저장하고 md는 사람용으로 둠
+
+### 2026-11-06 20:23
+- 요청: 출석 작업을 커밋하고, 명령줄 방식을 없애 GUI로만 작동하게 바꾸기
+- 변경: feat/attendance에 0.5.0 커밋(ce6e817). 새 브랜치 refactor/gui-only에서 src/kgu_noti/cli.py 삭제, 자료 받기·오류 메시지를 src/kgu_noti/jobs.py로 옮김(SystemExit 대신 JobError, 메시지를 버튼 이름 기준으로). gui.py에 '과목 번호' 칸 추가(숫자·과목 주소, 비우면 전체). pyproject의 kgu-noti가 GUI를 열게 하고 kgu-noti-gui는 예전 바로 가기용으로 남김. 실행기 2개가 kgu-noti 실행. README 사용법·자동 로그인·문제 해결을 버튼 기준으로 다시 씀. tests/test_jobs.py 추가
+- 확인: ruff format·check 통과, pytest 44개 통과. uv run kgu-noti로 창이 12초 이상 떠 있는 것 확인(실제 자료 받기는 안 돌림)
+- 결정: 명령줄 없이 GUI만 둔다. --headless 옵션은 없앰(LMS가 창 없는 브라우저에 응답하지 않는 경우가 많음)
+
+### 2026-11-06 20:28
+- 요청: 헤드리스 옵션을 마지막으로 한 번 더 테스트하고, 안 되면 영구 삭제
+- 변경: src/kgu_noti/lms/browser.py의 launch_browser에서 headless 인자를 없애고 항상 창을 띄우게 함(이유와 테스트 결과를 docstring에 기록). jobs.py·auth.py 호출부 정리
+- 확인: 과목 62412를 임시 폴더로 받는 스크립트로 비교. 헤드리스는 LMS 첫 화면에서 60초 시간 초과로 실패, 창을 띄운 경우 20초에 성공. ruff format·check 통과, pytest 44개 통과
+- 결정: 헤드리스는 다시 넣지 않는다 (LMS가 창 없는 브라우저에 응답하지 않음)

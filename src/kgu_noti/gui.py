@@ -1,11 +1,11 @@
-"""데스크톱 GUI (`uv run kgu-noti-gui`). Flet으로 만든 창 하나.
+"""KGU_Noti 프로그램 화면 (`uv run kgu-noti`). Flet으로 만든 창 하나.
 
 할 수 있는 일
 - 로그인 관리: 직접 로그인, 자동 로그인 켜기·끄기, 현재 로그인 상태 보기
-- 자료 받기: 저장 폴더를 정하고 전체 과목 받기, 진행 기록을 창 안에 표시, 저장 폴더 열기
+- 자료 받기: 저장 폴더·과목(비우면 전체)을 정하고 받기, 진행 기록 표시, 저장 폴더 열기
 
-로그인·수집은 명령줄(cli.py)과 같은 코드를 쓴다. 시간이 오래 걸리므로
-별도 스레드에서 돌리고, 그동안 나오는 print 출력을 진행 기록 창으로 옮긴다.
+로그인·수집은 시간이 오래 걸리므로 별도 스레드에서 돌리고,
+그동안 나오는 print 출력을 진행 기록 창으로 옮긴다. 자료 받기 작업 자체는 jobs.py에 있다.
 """
 
 import os
@@ -18,15 +18,14 @@ from pathlib import Path
 
 import flet as ft
 
-from kgu_noti.cli import fetch, friendly_errors
 from kgu_noti.config import DEFAULT_SAVE_DIR, STATE_FILE
+from kgu_noti.jobs import JobError, fetch, friendly_errors, parse_course_ids
 from kgu_noti.lms.auth import enable_auto_login, login
 from kgu_noti.lms.credentials import (
     Credentials,
     auto_login_username,
     delete_credentials,
 )
-from kgu_noti.lms.errors import LoginFailedError
 
 
 class LineWriter:
@@ -92,6 +91,11 @@ class KguNotiApp:
         self.save_dir_field = ft.TextField(
             label="저장 폴더", value=str(DEFAULT_SAVE_DIR), expand=True
         )
+        self.course_field = ft.TextField(
+            label="과목 번호 (비우면 전체 과목)",
+            hint_text="예: 62412, 64123 또는 과목 주소",
+            expand=True,
+        )
         self.fetch_button = ft.FilledButton(
             content="자료 받기", icon=ft.Icons.DOWNLOAD, on_click=self.on_fetch
         )
@@ -140,7 +144,7 @@ class KguNotiApp:
         page = self.page
         page.title = "KGU_Noti - 경기대 LMS 도우미"
         page.window.width = 640
-        page.window.height = 760
+        page.window.height = 820
         page.padding = 20
 
         login_card = ft.Card(
@@ -169,10 +173,11 @@ class KguNotiApp:
                     [
                         ft.Text("자료 받기", size=18, weight=ft.FontWeight.BOLD),
                         ft.Text(
-                            "강의계획서·공지사항·강의자료를 받습니다. 이미 받은 것은 건너뜁니다.",
+                            "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다.",
                             size=12,
                         ),
                         ft.Row([self.save_dir_field]),
+                        ft.Row([self.course_field]),
                         ft.Row(
                             [
                                 self.fetch_button,
@@ -248,8 +253,8 @@ class KguNotiApp:
                 with redirect_stdout(writer), friendly_errors():
                     job()
                 self.log(f"✔ {title} 끝")
-            # SystemExit: cli.py가 사용자에게 보여 줄 메시지를 담아 보낸다.
-            except (SystemExit, LoginFailedError) as error:
+            # JobError: 사용자에게 보여 줄 메시지 (jobs.py)
+            except JobError as error:
                 self.log(f"! {error}")
             # 예상 못 한 오류도 창에 남겨, 아무 말 없이 멈춘 것처럼 보이지 않게 한다.
             except Exception as error:  # noqa: BLE001
@@ -304,10 +309,12 @@ class KguNotiApp:
 
     def on_fetch(self, _: ft.Event) -> None:
         save_dir = Path(self.save_dir_field.value or DEFAULT_SAVE_DIR).expanduser()
-        self.run_job(
-            "자료 받기",
-            lambda: fetch(course_ids=None, save_dir=save_dir, headless=False),
-        )
+        try:
+            course_ids = parse_course_ids(self.course_field.value or "")
+        except JobError as error:
+            self.log(f"! {error}")
+            return
+        self.run_job("자료 받기", lambda: fetch(course_ids, save_dir))
 
     def on_open_folder(self, _: ft.Event) -> None:
         open_folder(Path(self.save_dir_field.value or DEFAULT_SAVE_DIR).expanduser())

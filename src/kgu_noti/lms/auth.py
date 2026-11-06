@@ -34,10 +34,10 @@ def login(wait_for_user: Callable[[], object]) -> None:
     """브라우저 창을 띄워 사용자가 직접 로그인하기를 기다린 뒤 세션을 저장한다.
 
     wait_for_user: 사용자가 로그인을 마쳤다고 알릴 때까지 기다리는 함수.
-        명령줄에서는 Enter 입력, GUI에서는 '로그인 완료' 버튼을 기다린다.
+        GUI에서는 '로그인 완료' 버튼을 누를 때까지 기다린다.
     """
     with sync_playwright() as playwright:
-        browser = launch_browser(playwright, headless=False)
+        browser = launch_browser(playwright)
         context = open_context(browser)
         page = context.new_page()
         try:
@@ -89,7 +89,7 @@ def enable_auto_login(credentials: Credentials) -> None:
     """아이디·비밀번호로 실제로 로그인해 보고, 성공하면 보관함에 저장한다. (자동 로그인 켜기)"""
     # 틀린 비밀번호를 저장하지 않도록, 로그인에 성공한 뒤에만 저장한다.
     with sync_playwright() as playwright:
-        browser = launch_browser(playwright, headless=False)
+        browser = launch_browser(playwright)
         try:
             log_in_with_password(open_context(browser), credentials)
         finally:

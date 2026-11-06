@@ -1,5 +1,5 @@
 #!/bin/bash
-# KGU_Noti GUI 실행기 (맥). 더블클릭하면 프로젝트 폴더에서 `uv run kgu-noti-gui`를 실행한다.
+# KGU_Noti GUI 실행기 (맥). 더블클릭하면 프로젝트 폴더에서 `uv run kgu-noti`를 실행한다.
 # 이 앱은 프로젝트 폴더 바로 안에 있어야 한다. (KGU_Noti/KGU_Noti.app)
 
 # 이 파일 위치: <프로젝트>/KGU_Noti.app/Contents/MacOS/KGU_Noti
@@ -27,7 +27,7 @@ fi
 mkdir -p "$(dirname "$LOG_FILE")"
 cd "$PROJECT_DIR" || exit 1
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') 실행 ---" >> "$LOG_FILE"
-"$UV" run kgu-noti-gui >> "$LOG_FILE" 2>&1 &
+"$UV" run kgu-noti >> "$LOG_FILE" 2>&1 &
 GUI_PID=$!
 
 # 바로 꺼졌다면(설치 문제 등) 오류 창으로 알린다. 창이 잘 떴으면 실행기는 그대로 끝난다.
