@@ -35,6 +35,18 @@ def course_folder_name(course_name: str, professor: str | None) -> str:
     return sanitize_filename(name)
 
 
+def article_folder_name(number: int, title: str, month_day: str | None) -> str:
+    """공지 폴더 이름을 '<공지번호>_<제목>_<MM-DD>'로 만든다. 날짜를 모르면 뺀다.
+
+    제목만 길이를 줄여서, 제목이 길어도 번호와 날짜는 잘리지 않게 한다.
+    예: (1, '예시제목', '09-06') -> '1_예시제목_09-06'
+    """
+    name = f"{number}_{sanitize_filename(title, max_length=80)}"
+    if month_day:
+        name = f"{name}_{month_day}"
+    return name
+
+
 def filename_from_url(url: str) -> str:
     """URL 경로의 마지막 부분을 디코딩해서 파일명으로 쓴다."""
     last_part = urlparse(url).path.rstrip("/").rsplit("/", 1)[-1]

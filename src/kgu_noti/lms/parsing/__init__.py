@@ -3,4 +3,5 @@
 - links.py: 링크 정보(PageLink), URL 분류·판별, HTML에서 주소 찾기
 - names.py: 파일·폴더 이름 만들기
 - materials.py: 강의 자료 고르기 (PPT·PDF 중복 처리)
+- articles.py: 게시글 본문 글자에서 정보 꺼내기 (작성일)
 """

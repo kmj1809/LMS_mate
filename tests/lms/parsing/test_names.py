@@ -2,6 +2,7 @@
 
 from kgu_noti.config import LMS_BASE_URL
 from kgu_noti.lms.parsing.names import (
+    article_folder_name,
     clean_course_name,
     course_folder_name,
     filename_from_content_disposition,
@@ -49,3 +50,13 @@ def test_filename_from_content_disposition() -> None:
         == "강의.pptx"
     )
     assert filename_from_content_disposition(None) is None
+
+
+def test_article_folder_name() -> None:
+    assert article_folder_name(1, "예시제목", "09-06") == "1_예시제목_09-06"
+    assert article_folder_name(3, "과제/제출", None) == "3_과제_제출"
+
+
+def test_article_folder_name_keeps_date_when_title_is_long() -> None:
+    name = article_folder_name(12, "가" * 200, "11-30")
+    assert name.startswith("12_") and name.endswith("_11-30")

@@ -63,3 +63,13 @@
 - 변경: src/kgu_noti/lms/client.py를 main과 같게 되돌리고(괄호 없는 except), pyproject.toml의 `[tool.ruff] target-version = "py313"` 삭제. 브라우저 미설치 안내·README·버전 0.2.1은 유지
 - 확인: ruff format·check 통과, pytest 16개 통과, main 대비 남은 변경이 이번 작업 파일뿐인지 확인
 
+
+### 2026-11-06 10:00
+- 요청: 공지사항 저장 폴더 이름을 (주소번호)_(제목)에서 (공지번호)_(제목)_(올라온 날짜 MM-DD)로 바꾸기
+- 변경: feat/notice-folder-name 브랜치 생성(fix/browser-install-guide 위). lms/parsing/articles.py 추가(본문의 '작성일 : YYYY-MM-DD'에서 MM-DD 추출), parsing/names.py에 article_folder_name 추가(제목만 줄여 번호·날짜 보존), collectors/notices.py가 bwid 오름차순으로 1부터 공지번호를 붙이고 글을 연 뒤 날짜로 폴더 이름을 만듦. 폴더 이름으로는 이미 받은 글을 알 수 없어 본문.md의 '원본:' 주소의 bwid로 건너뛰기 판단. 테스트 test_articles.py, collectors/test_notices.py, test_names.py에 추가
+- 확인: ruff format·check 통과, pytest 23개 통과. 실제 LMS 접속 실행은 못 함
+
+### 2026-11-06 10:15
+- 요청: 이미 받아 둔 공지 폴더 이름을 새 형식으로 바꾸기
+- 변경: KGU_LMS/*/공지사항 아래 폴더 36개를 '<공지번호>_<제목>_<MM-DD>'로 이름만 변경(내용은 그대로). 번호는 과목별로 bwid 오름차순, 제목은 본문.md 첫 줄, 날짜는 본문의 작성일에서 가져옴. 일회성 스크립트는 프로젝트 밖(임시 폴더)에서 실행
+- 확인: 미리보기로 36개 모두 새 이름·충돌 없음 확인 후 적용, 적용 뒤 36개 모두 새 형식인지 확인
