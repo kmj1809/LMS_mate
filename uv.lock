@@ -304,8 +304,8 @@ wheels = [
 ]
 
 [[package]]
-name = "kgu-noti"
-version = "0.7.0"
+name = "lms-mate"
+version = "0.7.1"
 source = { editable = "." }
 dependencies = [
     { name = "flet" },

@@ -220,6 +220,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # 내려받은 LMS 수업 자료 (개인 자료, 커밋 금지)
+/LMS_Mate_Data/
+# 예전 이름 (아직 폴더 이름을 안 바꾼 PC용)
 /KGU_LMS/
 
 # 맥 자체파일

@@ -10,7 +10,7 @@ import keyring
 import pytest
 from keyring.errors import PasswordDeleteError
 
-from kgu_noti.lms.credentials import (
+from lms_mate.lms.credentials import (
     Credentials,
     auto_login_username,
     delete_credentials,

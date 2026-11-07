@@ -10,21 +10,21 @@ import threading
 
 import flet as ft
 
-from kgu_noti.config import DEFAULT_SAVE_DIR, STATE_FILE
-from kgu_noti.gui.widgets import (
+from lms_mate.config import DEFAULT_SAVE_DIR, STATE_FILE
+from lms_mate.gui.widgets import (
     RunJob,
     keep_english_only,
     open_folder,
     section_card,
     small_text,
 )
-from kgu_noti.lms.auth import enable_auto_login, login
-from kgu_noti.lms.credentials import (
+from lms_mate.lms.auth import enable_auto_login, login
+from lms_mate.lms.credentials import (
     Credentials,
     auto_login_username,
     delete_credentials,
 )
-from kgu_noti.settings import load_settings, save_settings
+from lms_mate.settings import load_settings, save_settings
 
 
 class SettingsView:

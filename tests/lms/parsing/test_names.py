@@ -1,7 +1,7 @@
 """names.py 테스트. 과목명·교수명·파일명은 모두 예시 값이다."""
 
-from kgu_noti.config import LMS_BASE_URL
-from kgu_noti.lms.parsing.names import (
+from lms_mate.config import LMS_BASE_URL
+from lms_mate.lms.parsing.names import (
     article_folder_name,
     clean_course_name,
     course_folder_name,

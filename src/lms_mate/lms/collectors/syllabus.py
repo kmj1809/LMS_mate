@@ -8,9 +8,9 @@ from pathlib import Path
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from kgu_noti.config import DOWNLOAD_TIMEOUT_MS
-from kgu_noti.lms.client import LmsClient
-from kgu_noti.lms.parsing.links import PageLink, find_syllabus_url
+from lms_mate.config import DOWNLOAD_TIMEOUT_MS
+from lms_mate.lms.client import LmsClient
+from lms_mate.lms.parsing.links import PageLink, find_syllabus_url
 
 # 강의계획서 내용이 다 뜰 때까지 기다리는 최대 시간(밀리초)
 SYLLABUS_WAIT_MS = 20_000

@@ -6,18 +6,18 @@
 
 from pathlib import Path
 
-from kgu_noti.config import MAX_BOARD_PAGES
-from kgu_noti.lms import scripts
-from kgu_noti.lms.client import LmsClient
-from kgu_noti.lms.parsing.articles import find_posted_month_day
-from kgu_noti.lms.parsing.links import (
+from lms_mate.config import MAX_BOARD_PAGES
+from lms_mate.lms import scripts
+from lms_mate.lms.client import LmsClient
+from lms_mate.lms.parsing.articles import find_posted_month_day
+from lms_mate.lms.parsing.links import (
     PageLink,
     find_pluginfile_urls,
     get_query_param,
     is_board_article,
     is_board_page,
 )
-from kgu_noti.lms.parsing.names import article_folder_name
+from lms_mate.lms.parsing.names import article_folder_name
 
 BODY_FILENAME = "본문.md"
 

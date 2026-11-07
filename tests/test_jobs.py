@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from keyring.errors import KeyringError
 
-from kgu_noti import jobs
-from kgu_noti.jobs import JobError, fetch, friendly_errors, parse_course_ids
-from kgu_noti.lms.errors import BrowserNotInstalledError, LoginFailedError
+from lms_mate import jobs
+from lms_mate.jobs import JobError, fetch, friendly_errors, parse_course_ids
+from lms_mate.lms.errors import BrowserNotInstalledError, LoginFailedError
 
 
 def test_parse_course_ids_empty_means_all_courses() -> None:

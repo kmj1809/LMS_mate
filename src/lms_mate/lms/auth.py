@@ -12,16 +12,16 @@ from collections.abc import Callable
 from playwright.sync_api import BrowserContext, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from kgu_noti.config import (
+from lms_mate.config import (
     LMS_BASE_URL,
     LMS_LOGIN_URL,
     LOGIN_TIMEOUT_MS,
     STATE_FILE,
 )
-from kgu_noti.lms.browser import launch_browser, open_context
-from kgu_noti.lms.credentials import Credentials, save_credentials
-from kgu_noti.lms.errors import LoginFailedError
-from kgu_noti.lms.parsing.links import is_login_url
+from lms_mate.lms.browser import launch_browser, open_context
+from lms_mate.lms.credentials import Credentials, save_credentials
+from lms_mate.lms.errors import LoginFailedError
+from lms_mate.lms.parsing.links import is_login_url
 
 
 def save_session(context: BrowserContext) -> None:

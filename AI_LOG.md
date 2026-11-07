@@ -176,3 +176,14 @@
 - 변경: settings.py에 save_dir(기본 DEFAULT_SAVE_DIR)과 save_path() 추가. gui/settings_view.py에 '저장 위치' 카드(입력하면 바로 저장, 폴더 열기, 기본 폴더로). gui/fetch_view.py는 입력칸 대신 현재 저장 위치를 글자로 보여 주고 받기·폴더 열기에 설정값 사용. gui/app.py는 탭을 열 때마다 그 탭을 refresh해 다른 탭에서 바꾼 설정 반영. README 사용 순서·저장 파일 표 갱신. tests/test_settings.py 테스트 추가
 - 확인: ruff format·check 통과, pytest 53개 통과. uv run kgu-noti로 창이 15초 이상 오류 없이 떠 있는 것 확인 (화면 모양은 직접 확인 못 함)
 - 결정: 저장 위치는 설정 값으로 저장해 다음 실행에도 유지
+
+### 2026-11-07 21:12
+- 요청: 파일명·주소 등 프로젝트 이름을 모두 LMS Mate로 바꾸기 (키체인 이름도 바꾸되, 예전 키체인 삭제는 개인용 임시 코드로만)
+- 변경: 팀원이 0.5.0~0.7.0을 main에 병합하고 refactor/gui-only를 지운 것을 확인하고, origin/main에서 새 브랜치 refactor/rename-lms-mate를 만들어 작업. src/kgu_noti → src/lms_mate, KGU_Noti.app/.bat → LMS_Mate.app/.bat(실행 파일·Info.plist 포함, .bat CRLF 유지), pyproject 이름 lms-mate·명령 lms-mate(예전 별칭 kgu-noti-gui 삭제)·설명, 설정 폴더 ~/.kgu_noti → ~/.lms_mate, 키체인 서비스 kgu-noti → lms-mate, 창 제목·README 제목은 'LMS Mate'. 모든 import·테스트·README 갱신. AI_LOG·plan.md의 예전 기록은 그대로 둠. 로컬 원격 주소를 github.com/kmj1809/LMS_Mate.git으로 바꿈. 개인용 remove_old_kgu_noti_keychain.py(예전 키체인 항목 삭제)는 .git/info/exclude로 커밋에서 제외
+- 확인: ruff format·check 통과, pytest 53개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인. Info.plist plutil 검사·실행기 bash 문법 검사 통과. 임시 키체인 삭제 스크립트는 실행하지 않음
+- 결정: 이름은 LMS Mate. 예전 설정·키체인을 옮기는 코드는 정식 코드에 넣지 않음 (새 이름에서는 계정을 다시 저장)
+
+### 2026-11-07 21:17
+- 요청: 이름 바꾸기 작업을 0.7.1로 커밋, 받아 둔 KGU_LMS 폴더 이름도 바꾸기 (다시 받지 않게)
+- 변경: 기본 저장 폴더 KGU_LMS → LMS_Mate_Data (config.py, README). 실제 폴더도 mv로 옮김(과목 8개, 190M, 이미 받은 자료 건너뛰기 그대로 동작). .gitignore에 /LMS_Mate_Data/ 추가, 예전 /KGU_LMS/는 다른 PC용으로 남김
+- 확인: git check-ignore로 두 폴더 모두 커밋 제외 확인. ruff format·check, pytest 결과는 커밋 직전 실행 결과 참고

@@ -12,18 +12,18 @@ from pathlib import Path
 from keyring.errors import KeyringError
 from playwright.sync_api import sync_playwright
 
-from kgu_noti.config import STATE_FILE
-from kgu_noti.lms.auth import log_in_with_password
-from kgu_noti.lms.browser import launch_browser, open_context
-from kgu_noti.lms.credentials import load_credentials
-from kgu_noti.lms.errors import (
+from lms_mate.config import STATE_FILE
+from lms_mate.lms.auth import log_in_with_password
+from lms_mate.lms.browser import launch_browser, open_context
+from lms_mate.lms.credentials import load_credentials
+from lms_mate.lms.errors import (
     BlockedError,
     BrowserNotInstalledError,
     LoginFailedError,
     SessionExpiredError,
 )
-from kgu_noti.lms.fetcher import LmsFetcher
-from kgu_noti.settings import LoginMethod
+from lms_mate.lms.fetcher import LmsFetcher
+from lms_mate.settings import LoginMethod
 
 
 class JobError(Exception):

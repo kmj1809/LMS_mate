@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from kgu_noti.config import DEFAULT_SAVE_DIR
-from kgu_noti.settings import Settings, load_settings, save_settings
+from lms_mate.config import DEFAULT_SAVE_DIR
+from lms_mate.settings import Settings, load_settings, save_settings
 
 
 def test_default_is_auto_login(tmp_path: Path) -> None:

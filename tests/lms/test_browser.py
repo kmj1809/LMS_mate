@@ -1,6 +1,6 @@
 """browser.py 테스트 (브라우저를 실제로 띄우지 않는 부분만)."""
 
-from kgu_noti.lms.browser import is_browser_missing
+from lms_mate.lms.browser import is_browser_missing
 
 # Windows에서 실제로 나온 Playwright 오류 메시지 첫 줄 (사용자 폴더명은 예시로 바꿈)
 MISSING_MESSAGE = (

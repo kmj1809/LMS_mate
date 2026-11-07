@@ -1,6 +1,6 @@
 """gui/widgets.py에서 창 없이 확인할 수 있는 부분 테스트."""
 
-from kgu_noti.gui.widgets import LineWriter, keep_english_only
+from lms_mate.gui.widgets import LineWriter, keep_english_only
 
 
 def test_line_writer_splits_lines() -> None:

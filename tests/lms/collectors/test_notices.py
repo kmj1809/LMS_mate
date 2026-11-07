@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from kgu_noti.config import LMS_BASE_URL
-from kgu_noti.lms.collectors.notices import bwid_sort_key, find_saved_article_ids
+from lms_mate.config import LMS_BASE_URL
+from lms_mate.lms.collectors.notices import bwid_sort_key, find_saved_article_ids
 
 
 def test_bwid_sort_key_sorts_by_number() -> None:

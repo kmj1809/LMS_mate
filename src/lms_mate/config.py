@@ -8,28 +8,28 @@ LMS_BASE_URL = "https://lms.kyonggi.ac.kr"
 # 강의계획서가 있는 학사시스템(kutis) 주소
 SYLLABUS_HOST = "kutis.kyonggi.ac.kr"
 
-# 프로젝트 폴더 (이 파일 위치: <프로젝트>/src/kgu_noti/config.py)
+# 프로젝트 폴더 (이 파일 위치: <프로젝트>/src/lms_mate/config.py)
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
-# 내려받은 자료를 저장할 기본 폴더: <프로젝트>/KGU_LMS/<과목명>_<교수명>/{공지사항, 강의계획서, 자료}/
+# 내려받은 자료를 저장할 기본 폴더: <프로젝트>/LMS_Mate_Data/<과목명>_<교수명>/{공지사항, 강의계획서, 자료}/
 # 개인 수업 자료이므로 .gitignore로 커밋에서 제외한다.
-DEFAULT_SAVE_DIR = PROJECT_DIR / "KGU_LMS"
+DEFAULT_SAVE_DIR = PROJECT_DIR / "LMS_Mate_Data"
 
 # 로그인 세션(쿠키)을 저장하는 파일. 비밀번호와 같은 수준으로 민감하므로 저장소 밖에 둔다.
-STATE_FILE = Path.home() / ".kgu_noti" / "state.json"
+STATE_FILE = Path.home() / ".lms_mate" / "state.json"
 
 # LMS 로그인 페이지 (자동 로그인이 아이디·비밀번호를 입력하는 곳)
 LMS_LOGIN_URL = f"{LMS_BASE_URL}/login/index.php"
 
 # 프로그램 설정 파일 (로그인 방식 등). 설정 화면에서 바꾼 값이 저장된다.
-SETTINGS_FILE = Path.home() / ".kgu_noti" / "settings.json"
+SETTINGS_FILE = Path.home() / ".lms_mate" / "settings.json"
 
 # 자동 로그인 계정 파일. 아이디만 들어 있고, 이 파일이 있으면 계정이 저장된 것이다.
 # 비밀번호는 여기 두지 않고 운영체제 보관함(맥: 키체인, 윈도우: 자격 증명 관리자)에 둔다.
-AUTO_LOGIN_FILE = Path.home() / ".kgu_noti" / "auto_login.json"
+AUTO_LOGIN_FILE = Path.home() / ".lms_mate" / "auto_login.json"
 
 # 운영체제 보관함에 비밀번호를 저장할 때 쓰는 이름
-KEYRING_SERVICE = "kgu-noti"
+KEYRING_SERVICE = "lms-mate"
 
 # 자동 로그인 버튼을 누른 뒤 로그인 페이지를 벗어나기까지 기다리는 최대 시간(밀리초)
 LOGIN_TIMEOUT_MS = 30_000

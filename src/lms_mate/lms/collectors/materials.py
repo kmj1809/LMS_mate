@@ -5,8 +5,8 @@
 
 from pathlib import Path
 
-from kgu_noti.lms.client import LmsClient
-from kgu_noti.lms.parsing.links import PageLink, find_pluginfile_urls
+from lms_mate.lms.client import LmsClient
+from lms_mate.lms.parsing.links import PageLink, find_pluginfile_urls
 
 
 def save_material(client: LmsClient, material: PageLink, folder: Path) -> None:

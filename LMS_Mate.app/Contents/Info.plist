@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>KGU_Noti</string>
+    <string>LMS_Mate</string>
     <key>CFBundleDisplayName</key>
-    <string>KGU_Noti</string>
+    <string>LMS Mate</string>
     <key>CFBundleIdentifier</key>
-    <string>kr.ac.kyonggi.kgu-noti.launcher</string>
+    <string>kr.ac.kyonggi.lms-mate.launcher</string>
     <key>CFBundleExecutable</key>
-    <string>KGU_Noti</string>
+    <string>LMS_Mate</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
