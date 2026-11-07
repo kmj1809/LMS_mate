@@ -1,13 +1,13 @@
 #!/bin/bash
-# KGU_Noti GUI 실행기 (맥). 더블클릭하면 프로젝트 폴더에서 `uv run kgu-noti`를 실행한다.
-# 이 앱은 프로젝트 폴더 바로 안에 있어야 한다. (KGU_Noti/KGU_Noti.app)
+# LMS Mate 실행기 (맥). 더블클릭하면 프로젝트 폴더에서 `uv run lms-mate`를 실행한다.
+# 이 앱은 프로젝트 폴더 바로 안에 있어야 한다. (<프로젝트>/LMS_Mate.app)
 
-# 이 파일 위치: <프로젝트>/KGU_Noti.app/Contents/MacOS/KGU_Noti
+# 이 파일 위치: <프로젝트>/LMS_Mate.app/Contents/MacOS/LMS_Mate
 PROJECT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
-LOG_FILE="$HOME/.kgu_noti/gui.log"
+LOG_FILE="$HOME/.lms_mate/gui.log"
 
 show_error() {
-    osascript -e "display dialog \"$1\" with title \"KGU_Noti\" buttons {\"확인\"} default button 1 with icon stop" >/dev/null
+    osascript -e "display dialog \"$1\" with title \"LMS Mate\" buttons {\"확인\"} default button 1 with icon stop" >/dev/null
 }
 
 # 더블클릭으로 실행하면 터미널의 PATH 설정을 읽지 않으므로, uv가 흔히 설치되는 곳을 직접 찾는다.
@@ -27,7 +27,7 @@ fi
 mkdir -p "$(dirname "$LOG_FILE")"
 cd "$PROJECT_DIR" || exit 1
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') 실행 ---" >> "$LOG_FILE"
-"$UV" run kgu-noti >> "$LOG_FILE" 2>&1 &
+"$UV" run lms-mate >> "$LOG_FILE" 2>&1 &
 GUI_PID=$!
 
 # 바로 꺼졌다면(설치 문제 등) 오류 창으로 알린다. 창이 잘 떴으면 실행기는 그대로 끝난다.
@@ -35,6 +35,6 @@ sleep 8
 if ! kill -0 "$GUI_PID" 2>/dev/null; then
     wait "$GUI_PID"
     if [ $? -ne 0 ]; then
-        show_error "KGU_Noti를 실행하지 못했습니다. 기록: $LOG_FILE"
+        show_error "LMS Mate를 실행하지 못했습니다. 기록: $LOG_FILE"
     fi
 fi

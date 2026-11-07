@@ -8,16 +8,16 @@ from pathlib import Path
 from playwright.sync_api import APIResponse, BrowserContext
 from playwright.sync_api import Error as PlaywrightError
 
-from kgu_noti.config import (
+from lms_mate.config import (
     DOWNLOAD_TIMEOUT_MS,
     LMS_BASE_URL,
     REQUEST_DELAY_SECONDS,
     SKIP_FILE_EXTENSIONS,
 )
-from kgu_noti.lms import scripts
-from kgu_noti.lms.errors import BlockedError, SessionExpiredError
-from kgu_noti.lms.parsing.links import PageLink, is_blocked_url, is_login_url
-from kgu_noti.lms.parsing.names import (
+from lms_mate.lms import scripts
+from lms_mate.lms.errors import BlockedError, SessionExpiredError
+from lms_mate.lms.parsing.links import PageLink, is_blocked_url, is_login_url
+from lms_mate.lms.parsing.names import (
     filename_from_content_disposition,
     filename_from_url,
 )

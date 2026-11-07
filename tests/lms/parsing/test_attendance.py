@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from kgu_noti.lms.parsing.attendance import (
+from lms_mate.lms.parsing.attendance import (
     AttendanceRow,
     VideoLecture,
     WeekStatus,

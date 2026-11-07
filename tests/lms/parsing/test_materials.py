@@ -1,8 +1,8 @@
 """materials.py 테스트. 자료 이름은 모두 예시 값이다."""
 
-from kgu_noti.config import LMS_BASE_URL
-from kgu_noti.lms.parsing.links import PageLink
-from kgu_noti.lms.parsing.materials import prefer_pdf, strip_format_suffix
+from lms_mate.config import LMS_BASE_URL
+from lms_mate.lms.parsing.links import PageLink
+from lms_mate.lms.parsing.materials import prefer_pdf, strip_format_suffix
 
 
 def _material(text: str, file_type: str, section: str = "1주차") -> PageLink:

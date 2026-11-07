@@ -5,8 +5,8 @@ from pathlib import Path
 from playwright.sync_api import Browser, BrowserContext, Playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from kgu_noti.config import BYPASS_SYSTEM_PROXY, PAGE_TIMEOUT_MS
-from kgu_noti.lms.errors import BrowserNotInstalledError
+from lms_mate.config import BYPASS_SYSTEM_PROXY, PAGE_TIMEOUT_MS
+from lms_mate.lms.errors import BrowserNotInstalledError
 
 # 브라우저 파일이 없을 때 Playwright 오류 메시지에 들어 있는 문구
 _BROWSER_MISSING_MESSAGE = "Executable doesn't exist"

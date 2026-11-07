@@ -13,7 +13,7 @@ from pathlib import Path
 import keyring
 from keyring.errors import PasswordDeleteError
 
-from kgu_noti.config import AUTO_LOGIN_FILE, KEYRING_SERVICE
+from lms_mate.config import AUTO_LOGIN_FILE, KEYRING_SERVICE
 
 
 @dataclass

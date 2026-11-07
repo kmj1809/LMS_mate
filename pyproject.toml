@@ -1,7 +1,7 @@
 [project]
-name = "kgu-noti"
-version = "0.7.0"
-description = "KGU notification system"
+name = "lms-mate"
+version = "0.7.1"
+description = "LMS Mate - 경기대 LMS 수강 도우미"
 readme = "README.md"
 authors = [
     { name = "kmj1809", email = "kmj180907@naver.com" }
@@ -14,8 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-kgu-noti = "kgu_noti.gui:main"
-kgu-noti-gui = "kgu_noti.gui:main"  # 예전 실행기·바로 가기용 (kgu-noti와 같음)
+lms-mate = "lms_mate.gui:main"
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]

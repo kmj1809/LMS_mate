@@ -1,7 +1,7 @@
 """links.py 테스트. 과목·게시글 번호와 파일명은 모두 실제와 상관없는 예시 값이다."""
 
-from kgu_noti.config import LMS_BASE_URL, SYLLABUS_HOST
-from kgu_noti.lms.parsing.links import (
+from lms_mate.config import LMS_BASE_URL, SYLLABUS_HOST
+from lms_mate.lms.parsing.links import (
     LinkKind,
     classify_link,
     extract_course_ids,

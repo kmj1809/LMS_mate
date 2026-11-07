@@ -1,4 +1,4 @@
-"""KGU_Noti 프로그램 화면 (`uv run kgu-noti`). Flet으로 만든 창 하나.
+"""LMS Mate 프로그램 화면 (`uv run lms-mate`). Flet으로 만든 창 하나.
 
 - app.py           창 틀: 왼쪽 메뉴, 진행 기록, 오래 걸리는 작업 실행
 - fetch_view.py    '자료 받기' 탭
@@ -11,11 +11,11 @@
 
 import flet as ft
 
-from kgu_noti.gui.app import KguNotiApp
+from lms_mate.gui.app import LmsMateApp
 
 
 def start(page: ft.Page) -> None:
-    KguNotiApp(page).build()
+    LmsMateApp(page).build()
 
 
 def main() -> None:

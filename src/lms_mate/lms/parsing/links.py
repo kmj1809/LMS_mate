@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from urllib.parse import parse_qs, urlparse
 
-from kgu_noti.config import LMS_BASE_URL, SYLLABUS_HOST
+from lms_mate.config import LMS_BASE_URL, SYLLABUS_HOST
 
 _LMS_HOST = urlparse(LMS_BASE_URL).netloc  # 'lms.kyonggi.ac.kr'
 

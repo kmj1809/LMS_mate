@@ -2,7 +2,7 @@
 
 새 탭을 추가하려면
 1. xxx_view.py에 화면 클래스를 만든다. (content, action_buttons, refresh()를 갖게)
-2. 아래 KguNotiApp.__init__의 self.tabs에 (메뉴 이름, 아이콘, 화면)을 한 줄 추가한다.
+2. 아래 LmsMateApp.__init__의 self.tabs에 (메뉴 이름, 아이콘, 화면)을 한 줄 추가한다.
 """
 
 from collections.abc import Callable
@@ -10,13 +10,13 @@ from contextlib import redirect_stdout
 
 import flet as ft
 
-from kgu_noti.gui.fetch_view import FetchView
-from kgu_noti.gui.settings_view import SettingsView
-from kgu_noti.gui.widgets import LineWriter
-from kgu_noti.jobs import JobError, friendly_errors
+from lms_mate.gui.fetch_view import FetchView
+from lms_mate.gui.settings_view import SettingsView
+from lms_mate.gui.widgets import LineWriter
+from lms_mate.jobs import JobError, friendly_errors
 
 
-class KguNotiApp:
+class LmsMateApp:
     def __init__(self, page: ft.Page) -> None:
         self.page = page
         self.settings_view = SettingsView(self.run_job)
@@ -41,7 +41,7 @@ class KguNotiApp:
     def build(self) -> None:
         """창에 화면 요소를 배치한다."""
         page = self.page
-        page.title = "KGU_Noti - 경기대 LMS 도우미"
+        page.title = "LMS Mate - 경기대 LMS 수강 도우미"
         page.window.width = 760
         page.window.height = 820
         page.padding = 12

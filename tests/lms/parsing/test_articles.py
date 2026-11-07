@@ -1,6 +1,6 @@
 """articles.py 테스트. 작성자·날짜는 예시 값이다."""
 
-from kgu_noti.lms.parsing.articles import find_posted_month_day
+from lms_mate.lms.parsing.articles import find_posted_month_day
 
 
 def test_find_posted_month_day() -> None:

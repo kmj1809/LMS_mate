@@ -11,25 +11,25 @@ from pathlib import Path
 
 from playwright.sync_api import BrowserContext
 
-from kgu_noti.config import LMS_BASE_URL
-from kgu_noti.lms import scripts
-from kgu_noti.lms.client import LmsClient
-from kgu_noti.lms.collectors.attendance import (
+from lms_mate.config import LMS_BASE_URL
+from lms_mate.lms import scripts
+from lms_mate.lms.client import LmsClient
+from lms_mate.lms.collectors.attendance import (
     read_course_page_attendance,
     save_attendance,
 )
-from kgu_noti.lms.collectors.materials import save_material
-from kgu_noti.lms.collectors.notices import save_board
-from kgu_noti.lms.collectors.syllabus import save_syllabus
-from kgu_noti.lms.parsing.links import (
+from lms_mate.lms.collectors.materials import save_material
+from lms_mate.lms.collectors.notices import save_board
+from lms_mate.lms.collectors.syllabus import save_syllabus
+from lms_mate.lms.parsing.links import (
     LinkKind,
     PageLink,
     classify_link,
     extract_course_ids,
     get_query_param,
 )
-from kgu_noti.lms.parsing.materials import prefer_pdf
-from kgu_noti.lms.parsing.names import (
+from lms_mate.lms.parsing.materials import prefer_pdf
+from lms_mate.lms.parsing.names import (
     clean_course_name,
     course_folder_name,
     sanitize_filename,

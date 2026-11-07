@@ -2,9 +2,9 @@
 
 import flet as ft
 
-from kgu_noti.gui.widgets import RunJob, open_folder, section_card, small_text
-from kgu_noti.jobs import JobError, fetch, parse_course_ids
-from kgu_noti.settings import load_settings
+from lms_mate.gui.widgets import RunJob, open_folder, section_card, small_text
+from lms_mate.jobs import JobError, fetch, parse_course_ids
+from lms_mate.settings import load_settings
 
 
 class FetchView:

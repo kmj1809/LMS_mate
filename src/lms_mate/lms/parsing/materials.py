@@ -2,7 +2,7 @@
 
 import re
 
-from kgu_noti.lms.parsing.links import PageLink
+from lms_mate.lms.parsing.links import PageLink
 
 # 자료 이름 끝의 파일 형식 표시. 예: '3장 정렬 (PPT)', '4장 탐색 (PPTX)'
 _FORMAT_SUFFIX = re.compile(r"\s*[(\[]\s*(pptx?|pdf)\s*[)\]]\s*$", re.IGNORECASE)

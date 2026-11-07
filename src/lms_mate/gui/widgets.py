@@ -9,7 +9,7 @@ from pathlib import Path
 import flet as ft
 
 # 화면이 오래 걸리는 작업을 맡길 때 쓰는 함수 모양: run_job("작업 이름", 작업 함수)
-# (app.py의 KguNotiApp.run_job이 실제 구현)
+# (app.py의 LmsMateApp.run_job이 실제 구현)
 RunJob = Callable[[str, Callable[[], None]], None]
 
 

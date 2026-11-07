@@ -1,6 +1,6 @@
 """프로그램 설정 (설정 화면에서 바꾸는 값) 읽기·저장.
 
-~/.kgu_noti/settings.json 에 저장한다. 파일이 없거나 값이 이상하면 기본값을 쓴다.
+~/.lms_mate/settings.json 에 저장한다. 파일이 없거나 값이 이상하면 기본값을 쓴다.
 설정을 더 추가할 때는 Settings에 칸을 하나 늘리고 기본값을 정하면 된다.
 """
 
@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
-from kgu_noti.config import DEFAULT_SAVE_DIR, SETTINGS_FILE
+from lms_mate.config import DEFAULT_SAVE_DIR, SETTINGS_FILE
 
 # 로그인 방식
 # - "auto": 자동 로그인(기본). 저장한 아이디·비밀번호로 프로그램이 로그인한다.

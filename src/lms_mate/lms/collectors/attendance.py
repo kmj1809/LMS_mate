@@ -15,10 +15,10 @@ from pathlib import Path
 
 from playwright.sync_api import Error as PlaywrightError
 
-from kgu_noti.config import LMS_BASE_URL
-from kgu_noti.lms import scripts
-from kgu_noti.lms.client import LmsClient
-from kgu_noti.lms.parsing.attendance import (
+from lms_mate.config import LMS_BASE_URL
+from lms_mate.lms import scripts
+from lms_mate.lms.client import LmsClient
+from lms_mate.lms.parsing.attendance import (
     AttendanceRow,
     VideoLecture,
     WeekStatus,
