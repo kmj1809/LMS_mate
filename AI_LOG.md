@@ -187,3 +187,34 @@
 - 요청: 이름 바꾸기 작업을 0.7.1로 커밋, 받아 둔 KGU_LMS 폴더 이름도 바꾸기 (다시 받지 않게)
 - 변경: 기본 저장 폴더 KGU_LMS → LMS_Mate_Data (config.py, README). 실제 폴더도 mv로 옮김(과목 8개, 190M, 이미 받은 자료 건너뛰기 그대로 동작). .gitignore에 /LMS_Mate_Data/ 추가, 예전 /KGU_LMS/는 다른 PC용으로 남김
 - 확인: git check-ignore로 두 폴더 모두 커밋 제외 확인. ruff format·check, pytest 결과는 커밋 직전 실행 결과 참고
+
+### 2026-11-09 16:53
+- 요청: 진행 기록 창 크기 줄이고, 얼마나 진행됐는지 보이는 진행 막대 추가
+- 변경: refactor/rename-lms-mate에서 새 브랜치 feat/progress-bar를 만들어 작업. lms/fetcher.py에 overall_progress(과목마다 같은 몫, 과목 안은 강의계획서·공지 게시판·강의 자료·출석 단계로 나눔)와 on_progress 콜백 추가. jobs.fetch가 on_progress를 받아 넘김. gui/app.py는 작은 원형 표시 대신 진행 막대 + 퍼센트 + 지금 하는 일(예: '과목 2/6 … · 강의 자료 3/12'), 진행 기록 높이 220→110·글자 13→12. 비율을 알려 주지 않는 작업(로그인 등)은 막대가 왔다 갔다 움직이고 끝나면 비움. gui/widgets.py에 ShowProgress 타입, fetch_view.py가 show_progress를 받아 fetch에 넘김. tests/lms/test_fetcher_progress.py 추가
+- 확인: ruff format·check 통과, pytest 55개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (자료 받기 중 막대 동작과 화면 모양은 직접 확인 못 함)
+
+### 2026-11-09 17:00
+- 요청: 진행 기록은 자료 받기 탭 안에서만 보이게 옮기고, 진행 막대만 모든 탭에서 보이게
+- 변경: gui/app.py는 log_view를 만들어 모든 작업 출력을 모으기만 하고 창 아래에는 진행 막대·퍼센트·한 줄 글자만 둠. 작업이 끝나면 그 한 줄에 결과(✔ ○○ 끝 / ! 오류 첫 줄)를 보여 줘 설정 탭 작업의 결과도 보이게 함. gui/fetch_view.py가 log_view를 받아 자료 받기 카드 아래에 '진행 기록' 상자로 보여 줌(탭의 남은 높이를 채움). gui/__init__.py 설명 갱신
+- 확인: ruff format·check 통과, pytest 55개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (탭 전환·작업 중 화면 모양은 직접 확인 못 함)
+- 결정: 진행 기록은 자료 받기 탭에만, 진행 막대는 모든 탭 공통 (2026-11-06 21:02 '진행 기록은 창 아래쪽 공통' 결정을 바꿈)
+
+### 2026-11-09 17:04
+- 요청: 진행 막대가 가만히 보고 있으면 0%로 멈춰 있고, 탭 이동·알트탭을 해야 한 번씩 갱신되는 문제 고치기
+- 변경: 원인은 Flet 1.1이 작업 스레드에서 부른 page.update()의 내용을 asyncio 큐에 넣기만 하고 이벤트 루프를 깨우지 않는 것(flet_socket_server.send_message의 put_nowait). gui/app.py에 on_screen(change) 추가: 화면 바꾸기와 page.update()를 page.run_task(어느 스레드에서도 안전)로 이벤트 루프에서 실행. log·show_progress·set_busy가 모두 on_screen을 거치고, 작업 끝의 탭 refresh도 set_busy(False) 안으로 옮김(시작할 때는 refresh하지 않아 직접 로그인의 '로그인 완료' 버튼이 숨지 않게)
+- 확인: ruff format·check 통과, pytest 55개 통과. 창을 띄우고 작업 스레드가 0.5초마다 진행 막대를 5번 채우는 임시 스크립트(scratchpad, 커밋 안 함)로, 창을 건드리지 않아도 값이 이벤트 루프에서 바로 반영되는 것 확인 (실제 자료 받기 중 화면은 직접 확인 못 함)
+
+### 2026-11-09 17:09
+- 요청: 진행 막대 양 끝을 둥글게
+- 변경: gui/app.py의 ProgressBar에 bar_height=8, border_radius=4 (기본 두께 4px에서는 둥근 끝이 거의 안 보여 두께를 8px로 올리고, 반지름을 두께의 절반으로 해 끝을 반원으로)
+- 확인: ruff format·check 통과, pytest 55개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (둥근 모양은 직접 확인 못 함)
+
+### 2026-11-09 17:11
+- 요청: 진행 막대 두께를 조금 줄이고, 막대를 조금 아래로 내려 아래 글씨와 가깝게
+- 변경: gui/app.py 진행 막대 bar_height 8→6, border_radius 4→3. 막대 줄과 아래 글씨를 한 Column(간격 2, 기본은 10)으로 묶고 위쪽 여백 6을 줌
+- 확인: ruff format·check 통과, pytest 55개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (모양은 직접 확인 못 함)
+
+### 2026-11-09 17:23
+- 요청: 진행 막대 작업을 지금 상태 그대로 커밋
+- 변경: uv version --bump minor로 0.7.1 → 0.8.0 (pyproject.toml, uv.lock). feat/progress-bar 브랜치에 진행 막대·진행 기록 이동·실시간 갱신 수정·모양 조정을 한 커밋으로 묶음 (푸시는 안 함)
+- 확인: ruff format·check 통과, pytest 55개 통과 (커밋 직전 실행)

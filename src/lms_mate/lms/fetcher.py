@@ -7,6 +7,7 @@
     <저장폴더>/<과목>/출석현황.md, data.json → collectors/attendance.py
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 from playwright.sync_api import BrowserContext
@@ -35,12 +36,34 @@ from lms_mate.lms.parsing.names import (
     sanitize_filename,
 )
 
+# 진행 상황을 알리는 함수 모양: on_progress(전체 중 끝난 비율 0.0~1.0, 지금 하는 일)
+ProgressCallback = Callable[[float, str], None]
+
+
+def overall_progress(
+    course_index: int, course_count: int, step: int, step_count: int
+) -> float:
+    """전체 진행 비율(0.0~1.0). 과목마다 같은 몫을 주고, 과목 안에서는 단계 수로 나눈다.
+
+    예: 과목 4개 중 두 번째(course_index=1) 과목의 10단계 중 5단계 -> (1 + 0.5) / 4 = 0.375
+    """
+    if course_count == 0:
+        return 1.0
+    step_part = step / step_count if step_count else 0.0
+    return (course_index + step_part) / course_count
+
 
 class LmsFetcher:
-    def __init__(self, context: BrowserContext, save_dir: Path) -> None:
+    def __init__(
+        self,
+        context: BrowserContext,
+        save_dir: Path,
+        on_progress: ProgressCallback | None = None,
+    ) -> None:
         self.client = LmsClient(context, save_dir)
         self.save_dir = save_dir
         self._professors: dict[str, str] = {}  # 과목 id -> 교수명 (메인 화면에서 읽음)
+        self._on_progress = on_progress
 
     def fetch_all(self, course_ids: list[str] | None = None) -> None:
         """course_ids가 없으면 메인 화면에 보이는 모든 과목을 받는다."""
@@ -59,10 +82,18 @@ class LmsFetcher:
             )
             print(f"메인 화면에서 과목 {len(course_ids)}개를 찾았습니다.")
 
-        for course_id in course_ids:
-            self.fetch_course(course_id)
+        for index, course_id in enumerate(course_ids):
+            self.fetch_course(course_id, index, len(course_ids))
+        self._report(1.0, "완료")
 
-    def fetch_course(self, course_id: str) -> None:
+    def _report(self, fraction: float, label: str) -> None:
+        """진행 상황을 알린다. (on_progress를 받지 않았으면 아무것도 안 함)"""
+        if self._on_progress is not None:
+            self._on_progress(fraction, label)
+
+    def fetch_course(
+        self, course_id: str, course_index: int = 0, course_count: int = 1
+    ) -> None:
         client = self.client
         client.open(f"{LMS_BASE_URL}/course/view.php?id={course_id}")
         course_name = (
@@ -80,21 +111,38 @@ class LmsFetcher:
         course_page_attendance = read_course_page_attendance(client)
         boards, materials = _split_course_links(links)
 
-        save_syllabus(client, course_html, links, course_dir / "강의계획서")
-
-        for board_id, board in boards.items():
-            save_board(client, board_id, board, course_dir / "공지사항")
-
         # 같은 자료가 PPT·PDF 두 가지로 올라와 있으면 PDF만 받는다.
         chosen = prefer_pdf(materials)
+
+        # 진행 막대용 단계: 강의계획서 1 + 공지 게시판 수 + 강의 자료 수 + 출석 현황 1
+        step_count = 1 + len(boards) + len(chosen) + 1
+        step = 0
+        course_label = f"과목 {course_index + 1}/{course_count} {course_dir.name}"
+
+        def report(what: str) -> None:
+            fraction = overall_progress(course_index, course_count, step, step_count)
+            self._report(fraction, f"{course_label} · {what}")
+
+        report("강의계획서")
+        save_syllabus(client, course_html, links, course_dir / "강의계획서")
+        step += 1
+
+        for board_id, board in boards.items():
+            report("공지사항")
+            save_board(client, board_id, board, course_dir / "공지사항")
+            step += 1
+
         skipped = len(materials) - len(chosen)
         print(
             f"  강의 자료 {len(chosen)}개 확인 중... (PDF가 있어 건너뛴 PPT {skipped}개)"
         )
-        for material in chosen:
+        for number, material in enumerate(chosen, start=1):
+            report(f"강의 자료 {number}/{len(chosen)}")
             week = sanitize_filename(material.section) if material.section else "기타"
             client.run_safely(save_material, material, course_dir / "자료" / week)
+            step += 1
 
+        report("출석 현황")
         save_attendance(client, course_id, course_page_attendance, course_dir)
 
 
