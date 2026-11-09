@@ -2,14 +2,23 @@
 
 import flet as ft
 
-from lms_mate.gui.widgets import RunJob, open_folder, section_card, small_text
+from lms_mate.gui.widgets import (
+    RunJob,
+    ShowProgress,
+    open_folder,
+    section_card,
+    small_text,
+)
 from lms_mate.jobs import JobError, fetch, parse_course_ids
 from lms_mate.settings import load_settings
 
 
 class FetchView:
-    def __init__(self, run_job: RunJob) -> None:
+    def __init__(
+        self, run_job: RunJob, show_progress: ShowProgress, log_view: ft.ListView
+    ) -> None:
         self.run_job = run_job
+        self.show_progress = show_progress
 
         self.save_dir_text = ft.Text(selectable=True)
         self.course_field = ft.TextField(
@@ -28,7 +37,7 @@ class FetchView:
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
         self.action_buttons: list[ft.Control] = [self.fetch_button]
 
-        self.content = section_card(
+        fetch_card = section_card(
             "자료 받기",
             small_text(
                 "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다."
@@ -39,6 +48,22 @@ class FetchView:
             ft.Divider(),
             self.save_dir_text,
             small_text("저장 위치는 설정 탭에서 바꿀 수 있습니다."),
+        )
+        # 진행 기록 (내용은 app.py가 모든 작업의 출력으로 채운다). 남은 높이를 채운다.
+        log_box = ft.Container(
+            log_view,
+            expand=True,
+            padding=8,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=8,
+        )
+        self.content = ft.Column(
+            [
+                fetch_card,
+                ft.Text("진행 기록", size=12, weight=ft.FontWeight.BOLD),
+                log_box,
+            ],
+            expand=True,
         )
 
     def refresh(self) -> None:
@@ -55,7 +80,10 @@ class FetchView:
         settings = load_settings()
         save_dir = settings.save_path()
         login_method = settings.login_method
-        self.run_job("자료 받기", lambda: fetch(course_ids, save_dir, login_method))
+        self.run_job(
+            "자료 받기",
+            lambda: fetch(course_ids, save_dir, login_method, self.show_progress),
+        )
 
     def on_open_folder(self, _: ft.Event) -> None:
         open_folder(load_settings().save_path())

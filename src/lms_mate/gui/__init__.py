@@ -1,7 +1,7 @@
 """LMS Mate 프로그램 화면 (`uv run lms-mate`). Flet으로 만든 창 하나.
 
-- app.py           창 틀: 왼쪽 메뉴, 진행 기록, 오래 걸리는 작업 실행
-- fetch_view.py    '자료 받기' 탭
+- app.py           창 틀: 왼쪽 메뉴, 진행 막대, 진행 기록 모으기, 오래 걸리는 작업 실행
+- fetch_view.py    '자료 받기' 탭 (진행 기록도 여기에 보인다)
 - settings_view.py '설정' 탭 (로그인 방식, 계정, 세션)
 - widgets.py       여러 화면이 같이 쓰는 부품
 

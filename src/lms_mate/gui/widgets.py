@@ -12,6 +12,10 @@ import flet as ft
 # (app.py의 LmsMateApp.run_job이 실제 구현)
 RunJob = Callable[[str, Callable[[], None]], None]
 
+# 진행 막대를 채우는 함수 모양: show_progress(끝난 비율 0.0~1.0, 지금 하는 일)
+# (app.py의 LmsMateApp.show_progress가 실제 구현)
+ShowProgress = Callable[[float, str], None]
+
 
 def section_card(title: str, *rows: ft.Control) -> ft.Card:
     """제목이 붙은 카드 하나. 화면의 영역(로그인, 자료 받기 등)마다 같은 모양으로 쓴다."""

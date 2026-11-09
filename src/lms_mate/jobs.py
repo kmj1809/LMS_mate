@@ -22,7 +22,7 @@ from lms_mate.lms.errors import (
     LoginFailedError,
     SessionExpiredError,
 )
-from lms_mate.lms.fetcher import LmsFetcher
+from lms_mate.lms.fetcher import LmsFetcher, ProgressCallback
 from lms_mate.settings import LoginMethod
 
 
@@ -55,9 +55,12 @@ def parse_course_ids(text: str) -> list[str] | None:
 
 
 def fetch(
-    course_ids: list[str] | None, save_dir: Path, login_method: LoginMethod
+    course_ids: list[str] | None,
+    save_dir: Path,
+    login_method: LoginMethod,
+    on_progress: ProgressCallback | None = None,
 ) -> None:
-    """자료를 받는다. course_ids가 None이면 전체 과목.
+    """자료를 받는다. course_ids가 None이면 전체 과목. on_progress로 진행 비율을 알린다.
 
     - 자동 로그인: 저장된 세션(쿠키)이 있으면 쓰고, 없거나 만료되면 저장한 계정으로 로그인한다.
     - 직접 로그인: 저장된 세션만 쓴다. 없거나 만료되면 설정에서 다시 로그인하라고 알린다.
@@ -84,7 +87,7 @@ def fetch(
                 print("저장된 세션이 없어 자동 로그인합니다.")
                 log_in_with_password(context, credentials)
             try:
-                LmsFetcher(context, save_dir).fetch_all(course_ids)
+                LmsFetcher(context, save_dir, on_progress).fetch_all(course_ids)
             except SessionExpiredError:
                 if credentials is None:
                     raise JobError(
@@ -93,7 +96,7 @@ def fetch(
                 # 다시 로그인한 뒤 처음부터 돈다. 이미 받은 파일·글은 건너뛰므로 이어받기와 같다.
                 print("\n로그인 세션이 만료되어 자동 로그인 후 이어서 받습니다.")
                 log_in_with_password(context, credentials)
-                LmsFetcher(context, save_dir).fetch_all(course_ids)
+                LmsFetcher(context, save_dir, on_progress).fetch_all(course_ids)
         except LoginFailedError as error:
             raise JobError(
                 f"{error}\n비밀번호를 바꿨다면 설정에서 계정을 다시 저장하세요."
