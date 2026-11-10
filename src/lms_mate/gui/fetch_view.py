@@ -10,6 +10,7 @@ from lms_mate.gui.widgets import (
     small_text,
 )
 from lms_mate.jobs import JobError, fetch, parse_course_ids
+from lms_mate.saved_courses import list_saved_courses
 from lms_mate.settings import load_settings
 
 
@@ -21,8 +22,13 @@ class FetchView:
         self.show_progress = show_progress
 
         self.save_dir_text = ft.Text(selectable=True)
+        # 이미 받아 둔 과목 체크박스 (refresh()가 저장 폴더를 읽어 채운다)
+        self.course_checks = ft.Row(wrap=True, spacing=4, run_spacing=0)
+        self.no_saved_courses_text = small_text(
+            "아직 받은 과목이 없습니다. 한 번 전체를 받으면 여기서 과목을 고를 수 있습니다."
+        )
         self.course_field = ft.TextField(
-            label="과목 번호 (비우면 전체 과목)",
+            label="과목 번호 추가 (목록에 없는 과목)",
             hint_text="예: 62412, 64123 또는 과목 주소",
             expand=True,
         )
@@ -40,8 +46,11 @@ class FetchView:
         fetch_card = section_card(
             "자료 받기",
             small_text(
-                "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다."
+                "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다.\n"
+                "과목을 고르지 않고 번호도 비워 두면 전체 과목을 받습니다."
             ),
+            self.course_checks,
+            self.no_saved_courses_text,
             ft.Row([self.course_field]),
             ft.Row([self.fetch_button, self.open_folder_button]),
             self.message,
@@ -67,15 +76,40 @@ class FetchView:
         )
 
     def refresh(self) -> None:
-        """설정에 저장된 저장 위치를 보여 준다. (탭을 열 때·작업이 끝날 때 app.py가 부름)"""
-        self.save_dir_text.value = f"저장 위치: {load_settings().save_path()}"
+        """저장 위치와 받아 둔 과목 목록을 보여 준다. (탭을 열 때·작업이 끝날 때 app.py가 부름)
+
+        목록을 다시 만들어도 이미 체크해 둔 과목은 체크된 채로 둔다.
+        """
+        save_dir = load_settings().save_path()
+        self.save_dir_text.value = f"저장 위치: {save_dir}"
+
+        checked = set(self.checked_course_ids())
+        self.course_checks.controls = [
+            ft.Checkbox(
+                label=course.name,
+                value=course.course_id in checked,
+                data=course.course_id,
+            )
+            for course in list_saved_courses(save_dir)
+        ]
+        self.no_saved_courses_text.visible = not self.course_checks.controls
+
+    def checked_course_ids(self) -> list[str]:
+        """체크한 과목의 id 목록."""
+        return [
+            check.data
+            for check in self.course_checks.controls
+            if isinstance(check, ft.Checkbox) and check.value
+        ]
 
     def on_fetch(self, _: ft.Event) -> None:
         try:
-            course_ids = parse_course_ids(self.course_field.value or "")
+            typed_ids = parse_course_ids(self.course_field.value or "") or []
         except JobError as error:
             self.show_message(str(error))
             return
+        # 체크한 과목 + 칸에 적은 과목 (겹치면 한 번만). 둘 다 없으면 None = 전체 과목
+        course_ids = list(dict.fromkeys(self.checked_course_ids() + typed_ids)) or None
         self.show_message("")
         settings = load_settings()
         save_dir = settings.save_path()
