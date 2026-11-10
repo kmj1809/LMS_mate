@@ -12,6 +12,11 @@ from pathlib import Path
 from keyring.errors import KeyringError
 from playwright.sync_api import sync_playwright
 
+<<<<<<< HEAD
+=======
+from lms_mate.alerts import collect_pending_alerts, dispatch_phone_notifications
+from lms_mate.calendar_export import generate_ics_calendar
+>>>>>>> b1bdca7 (first_try)
 from lms_mate.config import STATE_FILE
 from lms_mate.lms.auth import log_in_with_password
 from lms_mate.lms.browser import launch_browser, open_context
@@ -22,8 +27,14 @@ from lms_mate.lms.errors import (
     LoginFailedError,
     SessionExpiredError,
 )
+<<<<<<< HEAD
 from lms_mate.lms.fetcher import LmsFetcher, ProgressCallback
 from lms_mate.settings import LoginMethod
+=======
+from lms_mate.lms.fetcher import LmsFetcher
+from lms_mate.settings import LoginMethod, load_settings
+
+>>>>>>> b1bdca7 (first_try)
 
 
 class JobError(Exception):
@@ -55,12 +66,18 @@ def parse_course_ids(text: str) -> list[str] | None:
 
 
 def fetch(
+<<<<<<< HEAD
     course_ids: list[str] | None,
     save_dir: Path,
     login_method: LoginMethod,
     on_progress: ProgressCallback | None = None,
 ) -> None:
     """자료를 받는다. course_ids가 None이면 전체 과목. on_progress로 진행 비율을 알린다.
+=======
+    course_ids: list[str] | None, save_dir: Path, login_method: LoginMethod
+) -> None:
+    """자료를 받는다. course_ids가 None이면 전체 과목.
+>>>>>>> b1bdca7 (first_try)
 
     - 자동 로그인: 저장된 세션(쿠키)이 있으면 쓰고, 없거나 만료되면 저장한 계정으로 로그인한다.
     - 직접 로그인: 저장된 세션만 쓴다. 없거나 만료되면 설정에서 다시 로그인하라고 알린다.
@@ -87,7 +104,11 @@ def fetch(
                 print("저장된 세션이 없어 자동 로그인합니다.")
                 log_in_with_password(context, credentials)
             try:
+<<<<<<< HEAD
                 LmsFetcher(context, save_dir, on_progress).fetch_all(course_ids)
+=======
+                LmsFetcher(context, save_dir).fetch_all(course_ids)
+>>>>>>> b1bdca7 (first_try)
             except SessionExpiredError:
                 if credentials is None:
                     raise JobError(
@@ -96,7 +117,11 @@ def fetch(
                 # 다시 로그인한 뒤 처음부터 돈다. 이미 받은 파일·글은 건너뛰므로 이어받기와 같다.
                 print("\n로그인 세션이 만료되어 자동 로그인 후 이어서 받습니다.")
                 log_in_with_password(context, credentials)
+<<<<<<< HEAD
                 LmsFetcher(context, save_dir, on_progress).fetch_all(course_ids)
+=======
+                LmsFetcher(context, save_dir).fetch_all(course_ids)
+>>>>>>> b1bdca7 (first_try)
         except LoginFailedError as error:
             raise JobError(
                 f"{error}\n비밀번호를 바꿨다면 설정에서 계정을 다시 저장하세요."
@@ -106,9 +131,38 @@ def fetch(
         finally:
             browser.close()
 
+<<<<<<< HEAD
     print(f"\n완료: {save_dir}")
 
 
+=======
+    settings = load_settings()
+    # 캘린더 파일 (.ics) 자동 생성
+    cal_file = save_dir / "lms_mate_calendar.ics"
+    cal_count = generate_ics_calendar(save_dir, cal_file, settings)
+    print(f"\n📅 캘린더 생성 완료 ({cal_count}개 일정): {cal_file}")
+
+    # 마감 임박 강의 및 미제출 과제 점검
+    lectures, assignments, notices = collect_pending_alerts(save_dir, settings)
+    if lectures or assignments:
+        print("\n" + "=" * 50)
+        print("🔔 [마감 임박 긴급 알림]")
+        for lec in lectures[:5]:
+            print(f"  - 🎬 강의: {lec.title} ({lec.course_name}) -> {lec.deadline_str} 마감 ({lec.time_remaining_str})")
+        for a in assignments[:5]:
+            print(f"  - ⚠️ 과제: {a.title} ({a.course_name}) -> {a.deadline_str} 마감 ({a.time_remaining_str})")
+        print("=" * 50)
+
+    # 핸드폰 알림 전송 (시간 공백 확인 후 발송)
+    if settings.enable_phone_alert and settings.phone_alert_topic:
+        sent, msg = dispatch_phone_notifications(save_dir, settings)
+        print(f"📱 핸드폰 알림: {msg}")
+
+    print(f"\n완료: {save_dir}")
+
+
+
+>>>>>>> b1bdca7 (first_try)
 @contextmanager
 def friendly_errors() -> Iterator[None]:
     """설치·환경 문제로 난 오류를 사용자가 할 일을 알려 주는 JobError로 바꾼다."""

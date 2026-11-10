@@ -53,3 +53,13 @@ DOWNLOAD_TIMEOUT_MS = 180_000
 
 # 받지 않을 파일 확장자. 강의 소개 영상 같은 동영상은 용량이 커서 기본으로 건너뛴다.
 SKIP_FILE_EXTENSIONS = {".mp4", ".avi", ".mov", ".wmv", ".mkv", ".m4v"}
+<<<<<<< HEAD
+=======
+
+# 스마트폰 캘린더 연동용 기본 iCalendar (.ics) 파일 경로
+DEFAULT_CALENDAR_FILE = DEFAULT_SAVE_DIR / "lms_mate_calendar.ics"
+
+# 공지사항 일정 파일명
+NOTICES_SCHEDULES_FILENAME = "공지일정.json"
+
+>>>>>>> b1bdca7 (first_try)

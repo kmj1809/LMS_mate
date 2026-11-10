@@ -141,3 +141,111 @@ LECTURE_PROGRESS = r"""
   return rows;
 }
 """
+<<<<<<< HEAD
+=======
+
+# 과목 첫 화면의 과제 목록 (#region-main li.activity.modtype_assign)
+# [{section: '4주차', title: '과제 1', url: '.../mod/assign/view.php?id=...', info: '마감: 11월 15일'}]
+COURSE_ASSIGNMENTS_FROM_PAGE = r"""
+() => Array.from(document.querySelectorAll('#region-main li.activity.modtype_assign')).map(li => {
+  const link = li.querySelector('.activityinstance a');
+  const name = li.querySelector('.instancename');
+  let title = '';
+  if (name) {
+    const copy = name.cloneNode(true);
+    copy.querySelectorAll('.accesshide').forEach(e => e.remove());
+    title = copy.textContent.trim();
+  }
+  const section = li.closest('li.section');
+  const sectionName = section ? (section.getAttribute('aria-label') || '').trim() : '';
+  const infoEl = li.querySelector('.activity_info, .displayoptions');
+  const info = infoEl ? infoEl.textContent.trim() : '';
+  return {
+    section: sectionName,
+    title,
+    url: link ? link.href : '',
+    info
+  };
+})
+"""
+
+# 과목의 과제 목록 페이지 (mod/assign/index.php?id=...)의 전체 과제 표
+# rows: [{week: '4주차', title: '과제 1', url: '...', due_date: '2026-11-15 23:59', status: '제출 안 됨'}]
+COURSE_ASSIGNMENTS_INDEX = r"""
+() => {
+  const table = document.querySelector('table.generaltable');
+  if (!table) return [];
+  const rows = [];
+  let currentWeek = '';
+  for (const tr of table.querySelectorAll('tbody tr')) {
+    const cells = Array.from(tr.querySelectorAll('td'));
+    if (cells.length === 0) continue;
+    let cellIdx = 0;
+    // 일부 Moodle 테마에서 주차가 첫 번째 열이고 rowspan이 있을 수 있음
+    let weekText = currentWeek;
+    if (cells.length >= 4) {
+      const firstText = cells[0].textContent.trim();
+      if (firstText.includes('주차') || /^\d+$/.test(firstText)) {
+        weekText = firstText;
+        currentWeek = firstText;
+        cellIdx = 1;
+      }
+    }
+    const nameCell = cells[cellIdx];
+    const link = nameCell ? nameCell.querySelector('a') : null;
+    const title = link ? link.textContent.trim() : (nameCell ? nameCell.textContent.trim() : '');
+    const url = link ? link.href : '';
+    
+    // 마감일 열과 제출상태 열 찾기
+    let dueDate = '';
+    let status = '';
+    if (cells.length > cellIdx + 1) {
+      dueDate = cells[cellIdx + 1].textContent.trim();
+    }
+    if (cells.length > cellIdx + 2) {
+      status = cells[cellIdx + 2].textContent.trim();
+    }
+    if (title) {
+      rows.push({
+        week: weekText,
+        title,
+        url,
+        due_date: dueDate,
+        status
+      });
+    }
+  }
+  return rows;
+}
+"""
+
+# 과제 상세 페이지 (mod/assign/view.php?id=...)의 제출 상태 표 정보 읽기
+ASSIGNMENT_DETAIL = r"""
+() => {
+  const result = { submitted: false, due_date: '', time_remaining: '', status_text: '' };
+  const table = document.querySelector('.submissionstatustable, table.generaltable');
+  if (!table) {
+    const bodyText = document.body.innerText;
+    result.submitted = bodyText.includes('제출 완료') || bodyText.includes('채점을 위해 제출됨') || bodyText.includes('Submitted for grading');
+    return result;
+  }
+  for (const tr of table.querySelectorAll('tr')) {
+    const th = tr.querySelector('th');
+    const td = tr.querySelector('td');
+    if (!th || !td) continue;
+    const header = th.textContent.trim();
+    const value = td.textContent.trim();
+    if (header.includes('제출 여부') || header.includes('Submission status')) {
+      result.status_text = value;
+      result.submitted = value.includes('제출 완료') || value.includes('채점을 위해 제출됨') || value.includes('Submitted');
+    } else if (header.includes('종료 일시') || header.includes('마감 일시') || header.includes('Due date')) {
+      result.due_date = value;
+    } else if (header.includes('남은 시간') || header.includes('Time remaining')) {
+      result.time_remaining = value;
+    }
+  }
+  return result;
+}
+"""
+
+>>>>>>> b1bdca7 (first_try)
