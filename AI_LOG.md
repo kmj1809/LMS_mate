@@ -218,3 +218,9 @@
 - 요청: 진행 막대 작업을 지금 상태 그대로 커밋
 - 변경: uv version --bump minor로 0.7.1 → 0.8.0 (pyproject.toml, uv.lock). feat/progress-bar 브랜치에 진행 막대·진행 기록 이동·실시간 갱신 수정·모양 조정을 한 커밋으로 묶음 (푸시는 안 함)
 - 확인: ruff format·check 통과, pytest 55개 통과 (커밋 직전 실행)
+
+### 2026-11-10 02:50
+- 요청: 자료 받기에서 특정 과목을 고를 수 있게 (지금까지 받은 파일 목록 기준)
+- 변경: src/lms_mate/saved_courses.py 새로 만듦 (저장 폴더의 과목별 data.json에서 course_id·course_name을 읽어 이름순 목록, 깨진·없는 파일은 건너뜀). gui/fetch_view.py에 받아 둔 과목 체크박스 줄 추가 (refresh 때 다시 읽고 체크 상태 유지). '과목 번호' 칸은 '과목 번호 추가 (목록에 없는 과목)'로 남김. 받을 과목 = 체크한 과목 + 칸에 적은 과목, 둘 다 없으면 전체. tests/test_saved_courses.py 4개 추가
+- 확인: ruff format·check 통과, pytest 59개 통과. 실제 LMS_Mate_Data에서 과목 8개를 읽는 것 확인. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (체크박스 모양·실제 선택 받기는 직접 확인 못 함)
+- 결정: 과목 목록은 data.json 기준 (폴더 이름에는 과목 id가 없어서). 출석·영상이 없어 data.json이 안 생기는 과목은 목록에 안 나오므로 번호 칸으로 받는다
