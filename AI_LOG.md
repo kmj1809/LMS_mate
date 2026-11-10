@@ -224,3 +224,9 @@
 - 변경: src/lms_mate/saved_courses.py 새로 만듦 (저장 폴더의 과목별 data.json에서 course_id·course_name을 읽어 이름순 목록, 깨진·없는 파일은 건너뜀). gui/fetch_view.py에 받아 둔 과목 체크박스 줄 추가 (refresh 때 다시 읽고 체크 상태 유지). '과목 번호' 칸은 '과목 번호 추가 (목록에 없는 과목)'로 남김. 받을 과목 = 체크한 과목 + 칸에 적은 과목, 둘 다 없으면 전체. tests/test_saved_courses.py 4개 추가
 - 확인: ruff format·check 통과, pytest 59개 통과. 실제 LMS_Mate_Data에서 과목 8개를 읽는 것 확인. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인 (체크박스 모양·실제 선택 받기는 직접 확인 못 함)
 - 결정: 과목 목록은 data.json 기준 (폴더 이름에는 과목 id가 없어서). 출석·영상이 없어 data.json이 안 생기는 과목은 목록에 안 나오므로 번호 칸으로 받는다
+
+### 2026-11-10 16:15
+- 요청: 다른 에이전트와 협업하도록 규칙을 AGENTS.md 한 곳에 두기, 버전 0.9.1
+- 변경: AGENTS.md 추가 (기존 CLAUDE.md 내용, 제목만 AGENTS.md로). CLAUDE.md는 `@AGENTS.md` 한 줄로 바꿔 Claude Code가 AGENTS.md를 불러오게 함. uv version --bump patch로 0.9.0 → 0.9.1 (사용자 요청)
+- 확인: ruff format·check, pytest 실행 (결과는 아래 커밋 직전 확인과 같음)
+- 결정: 에이전트 규칙은 AGENTS.md에만 쓰고 CLAUDE.md는 불러오기만 한다 (Claude Code는 CLAUDE.md만, Codex 등은 AGENTS.md만 자동으로 읽어서 한쪽만 고치면 규칙이 갈라짐)
