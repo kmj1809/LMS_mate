@@ -1,28 +1,32 @@
-"""화면 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기)과 오류 메시지 정리.
+"""화면 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기, 강의 보기)과 오류 메시지 정리.
 
 화면(gui/)과 분리해 두어서, 화면 없이도 테스트·재사용할 수 있다.
 작업 중 사용자에게 보여 줄 문제는 JobError(메시지)로 알리고, 화면이 진행 기록에 적는다.
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from keyring.errors import KeyringError
 from playwright.sync_api import sync_playwright
 
-from lms_mate.config import STATE_FILE
+from lms_mate.config import STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
 from lms_mate.lms.browser import launch_browser, open_context
-from lms_mate.lms.credentials import load_credentials
+from lms_mate.lms.credentials import Credentials, load_credentials
 from lms_mate.lms.errors import (
     BlockedError,
     BrowserNotInstalledError,
     LoginFailedError,
+    MultiplePlaybackError,
     SessionExpiredError,
 )
 from lms_mate.lms.fetcher import LmsFetcher, ProgressCallback
+from lms_mate.lms.watcher import LectureWatcher, ShouldStop, format_clock
+from lms_mate.saved_courses import PendingLecture
 from lms_mate.settings import LoginMethod
 
 
@@ -65,17 +69,7 @@ def fetch(
     - 자동 로그인: 저장된 세션(쿠키)이 있으면 쓰고, 없거나 만료되면 저장한 계정으로 로그인한다.
     - 직접 로그인: 저장된 세션만 쓴다. 없거나 만료되면 설정에서 다시 로그인하라고 알린다.
     """
-    credentials = None
-    if login_method == "auto":
-        credentials = load_credentials()
-        if credentials is None:
-            raise JobError(
-                "자동 로그인할 계정이 없습니다. 설정에서 LMS 아이디·비밀번호를 저장하세요."
-            )
-    elif not STATE_FILE.exists():
-        raise JobError(
-            "저장된 로그인 세션이 없습니다. 설정에서 '브라우저에서 로그인'을 하세요."
-        )
+    credentials = _login_credentials(login_method)
 
     with sync_playwright() as playwright:
         browser = launch_browser(playwright)
@@ -90,9 +84,7 @@ def fetch(
                 LmsFetcher(context, save_dir, on_progress).fetch_all(course_ids)
             except SessionExpiredError:
                 if credentials is None:
-                    raise JobError(
-                        "로그인 세션이 만료되었습니다. 설정에서 '브라우저에서 로그인'을 다시 하세요."
-                    ) from None
+                    raise JobError(_SESSION_EXPIRED_MESSAGE) from None
                 # 다시 로그인한 뒤 처음부터 돈다. 이미 받은 파일·글은 건너뛰므로 이어받기와 같다.
                 print("\n로그인 세션이 만료되어 자동 로그인 후 이어서 받습니다.")
                 log_in_with_password(context, credentials)
@@ -107,6 +99,117 @@ def fetch(
             browser.close()
 
     print(f"\n완료: {save_dir}")
+
+
+_SESSION_EXPIRED_MESSAGE = (
+    "로그인 세션이 만료되었습니다. 설정에서 '브라우저에서 로그인'을 다시 하세요."
+)
+
+
+def _login_credentials(login_method: LoginMethod) -> Credentials | None:
+    """작업에 쓸 로그인 정보를 준비한다. 자동 로그인이면 계정, 직접 로그인이면 None.
+
+    로그인할 방법이 없으면(계정·세션이 없음) 무엇을 하면 되는지 JobError로 알린다.
+    """
+    if login_method == "auto":
+        credentials = load_credentials()
+        if credentials is None:
+            raise JobError(
+                "자동 로그인할 계정이 없습니다. 설정에서 LMS 아이디·비밀번호를 저장하세요."
+            )
+        return credentials
+    if not STATE_FILE.exists():
+        raise JobError(
+            "저장된 로그인 세션이 없습니다. 설정에서 '브라우저에서 로그인'을 하세요."
+        )
+    return None
+
+
+def watch(
+    lectures: list[PendingLecture],
+    login_method: LoginMethod,
+    should_stop: ShouldStop,
+    on_progress: ProgressCallback | None = None,
+    on_watched: Callable[[PendingLecture], None] | None = None,
+) -> None:
+    """영상 강의를 차례로 하나씩 1배속으로 끝까지 재생한다. (강의 보기)
+
+    - 학교 LMS가 같은 계정의 동시 재생을 막아서, 한 번에 한 영상만 재생한다.
+    - should_stop()이 True가 되면(중지 버튼) 지금 영상을 멈추고 끝낸다.
+    - 끝까지 본 영상은 on_watched로 알린다. 출석 인정 여부는 '자료 받기'를 다시 해야 보인다.
+    """
+    if not lectures:
+        raise JobError("볼 영상이 없습니다. 먼저 '자료 받기'로 출석 현황을 받으세요.")
+    credentials = _login_credentials(login_method)
+
+    def report(
+        index: int, lecture: PendingLecture, position: float, duration: float
+    ) -> None:
+        if on_progress is None:
+            return
+        part = position / duration if duration > 0 else 0.0
+        on_progress(
+            (index + part) / len(lectures),
+            f"영상 {index + 1}/{len(lectures)} · {lecture.title} "
+            f"{format_clock(position)} / {format_clock(duration)}",
+        )
+
+    watched = 0
+    with sync_playwright() as playwright:
+        browser = launch_browser(playwright, WATCH_BROWSER_ARGS)
+        context = open_context(
+            browser, storage_state=STATE_FILE if STATE_FILE.exists() else None
+        )
+        try:
+            if not STATE_FILE.exists() and credentials is not None:
+                print("저장된 세션이 없어 자동 로그인합니다.")
+                log_in_with_password(context, credentials)
+
+            for index, lecture in enumerate(lectures):
+                if should_stop():
+                    break
+                print(
+                    f"\n[{index + 1}/{len(lectures)}] {lecture.course_name} · "
+                    f"{lecture.week} {lecture.title} (마감 {lecture.end:%m-%d %H:%M})"
+                )
+
+                # 재생 위치가 바뀔 때마다 진행 막대를 채운다. (report의 앞 두 칸을 이 영상으로 고정)
+                on_tick = partial(report, index, lecture)
+
+                watcher = LectureWatcher(context, lecture)
+                try:
+                    finished = watcher.watch(should_stop, on_tick)
+                except SessionExpiredError:
+                    if credentials is None:
+                        raise JobError(_SESSION_EXPIRED_MESSAGE) from None
+                    print(
+                        "  로그인 세션이 만료되어 자동 로그인 후 이 영상을 다시 엽니다."
+                    )
+                    log_in_with_password(context, credentials)
+                    finished = watcher.watch(should_stop, on_tick)
+
+                if finished:
+                    watched += 1
+                    print("  끝까지 재생했습니다.")
+                    if on_watched is not None:
+                        on_watched(lecture)
+        except MultiplePlaybackError:
+            raise JobError(
+                "학교 LMS가 동시 재생을 감지해 재생을 멈췄습니다.\n"
+                "다른 기기·브라우저에서 영상을 보고 있다면 닫고 다시 시작하세요."
+            ) from None
+        except LoginFailedError as error:
+            raise JobError(
+                f"{error}\n비밀번호를 바꿨다면 설정에서 계정을 다시 저장하세요."
+            ) from None
+        finally:
+            browser.close()
+
+    if should_stop():
+        print(f"\n중지했습니다. 끝까지 본 영상 {watched}개")
+    else:
+        print(f"\n영상 {len(lectures)}개 중 {watched}개를 끝까지 재생했습니다.")
+    print("출석이 인정됐는지는 '자료 받기'를 다시 하면 출석현황에 반영됩니다.")
 
 
 @contextmanager

@@ -15,6 +15,7 @@ import flet as ft
 
 from lms_mate.gui.fetch_view import FetchView
 from lms_mate.gui.settings_view import SettingsView
+from lms_mate.gui.watch_view import WatchView
 from lms_mate.gui.widgets import LineWriter
 from lms_mate.jobs import JobError, friendly_errors
 
@@ -31,6 +32,11 @@ class LmsMateApp:
                 "자료 받기",
                 ft.Icons.DOWNLOAD,
                 FetchView(self.run_job, self.show_progress, self.log_view),
+            ),
+            (
+                "강의 보기",
+                ft.Icons.SMART_DISPLAY,
+                WatchView(self.run_job, self.show_progress),
             ),
             ("설정", ft.Icons.SETTINGS, self.settings_view),
         ]

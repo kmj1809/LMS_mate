@@ -56,3 +56,8 @@ def test_friendly_errors_turns_errors_into_messages(
 ) -> None:
     with pytest.raises(JobError, match=message), friendly_errors():
         raise error
+
+
+def test_watch_without_lectures_asks_to_fetch_first() -> None:
+    with pytest.raises(JobError, match="자료 받기"):
+        jobs.watch([], login_method="auto", should_stop=lambda: False)

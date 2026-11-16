@@ -94,6 +94,58 @@ def length_to_seconds(length: str) -> int | None:
     return seconds
 
 
+# ---------- 과목 종류 (교과·비교과) ----------
+
+
+def is_extracurricular(labels: list[str]) -> bool | None:
+    """메인 화면 과목 카드의 라벨로 비교과인지 알아낸다. 모르면 None.
+
+    예: ['eClass', '비교과'] -> True, ['교과', '학부'] -> False, [] -> None
+    비교과는 출석부 대신 학습진도현황 표가 있다. (2026-11-16 확인)
+    """
+    if "비교과" in labels:
+        return True
+    if "교과" in labels:
+        return False
+    return None
+
+
+# ---------- 학습진도현황 (출석부가 없는 과목) ----------
+
+
+@dataclass
+class LearningProgressRow:
+    """학습진도현황 표의 한 줄. 출석 O/X 칸 대신 요구시간과 학습시간이 있다."""
+
+    week: str
+    title: str
+    required: str  # 출석인정 요구시간 (예: '16:43')
+    studied: str  # 총 학습시간 (예: '27:59'). 아직 안 봤으면 빈 문자열
+    period: str
+
+
+def progress_to_attendance(rows: list[LearningProgressRow]) -> list[AttendanceRow]:
+    """학습진도현황 줄을 온라인출석부 줄과 같은 모양으로 바꾼다.
+
+    총 학습시간이 출석인정 요구시간 이상이면 'O', 모자라거나 비어 있으면 'X'.
+    요구시간을 알 수 없으면 학습시간이 있기만 하면 'O'로 본다.
+    """
+    converted: list[AttendanceRow] = []
+    for row in rows:
+        studied = length_to_seconds(row.studied) or 0
+        required = length_to_seconds(row.required)
+        done = studied >= required if required is not None else studied > 0
+        converted.append(
+            AttendanceRow(
+                week=row.week,
+                title=row.title,
+                attended="O" if done else "X",
+                period=row.period,
+            )
+        )
+    return converted
+
+
 # ---------- 합치기 ----------
 
 
@@ -138,9 +190,12 @@ def format_attendance_markdown(
     counts: list[str],
     videos: list[VideoLecture],
     checked_at: datetime,
+    course_labels: list[str] | None = None,
 ) -> str:
     """출석현황.md 내용을 만든다. 출석이 안 된 영상은 맨 위에 따로 모아 보여 준다."""
     lines = ["# 출석 현황", "", f"확인 시각: {checked_at:%Y-%m-%d %H:%M}", ""]
+    if course_labels:
+        lines += [f"과목 종류: {' '.join(course_labels)}", ""]
     if counts:
         lines += [" · ".join(counts), ""]
 
@@ -210,9 +265,11 @@ def attendance_data(
     counts: list[str],
     videos: list[VideoLecture],
     checked_at: datetime,
+    course_labels: list[str] | None = None,
 ) -> dict:
     """data.json에 저장할 내용. 다른 기능(캘린더·알림·영상 자동 보기)이 읽기 쉽게,
     날짜는 ISO 형식, 길이는 초, 출석은 true/false/null(출석 대상 아님)로 둔다.
+    course_labels: 메인 화면 과목 카드의 라벨 (예: ['eClass', '비교과']). 모르면 None.
     """
     lectures = []
     for video in videos:
@@ -231,6 +288,9 @@ def attendance_data(
         "course_id": course_id,
         "course_name": course_name,
         "fetched_at": checked_at.isoformat(timespec="seconds"),
+        # 과목 종류. extracurricular: 비교과면 true, 교과면 false, 모르면 null
+        "course_labels": course_labels or [],
+        "extracurricular": is_extracurricular(course_labels or []),
         "attendance": {
             "counts": _parse_counts(counts),
             "weeks": [asdict(week) for week in weeks],

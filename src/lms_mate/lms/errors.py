@@ -15,3 +15,7 @@ class BrowserNotInstalledError(RuntimeError):
 
 class LoginFailedError(RuntimeError):
     """자동 로그인에서 아이디·비밀번호를 넣었는데도 로그인 페이지를 벗어나지 못한 경우."""
+
+
+class MultiplePlaybackError(RuntimeError):
+    """학교 LMS가 같은 계정의 동시 재생을 감지해 재생을 멈춘 경우."""
