@@ -230,3 +230,21 @@
 - 변경: AGENTS.md 추가 (기존 CLAUDE.md 내용, 제목만 AGENTS.md로). CLAUDE.md는 `@AGENTS.md` 한 줄로 바꿔 Claude Code가 AGENTS.md를 불러오게 함. uv version --bump patch로 0.9.0 → 0.9.1 (사용자 요청)
 - 확인: ruff format·check, pytest 실행 (결과는 아래 커밋 직전 확인과 같음)
 - 결정: 에이전트 규칙은 AGENTS.md에만 쓰고 CLAUDE.md는 불러오기만 한다 (Claude Code는 CLAUDE.md만, Codex 등은 AGENTS.md만 자동으로 읽어서 한쪽만 고치면 규칙이 갈라짐)
+
+### 2026-11-16 15:40
+- 요청: 출석 안 된 영상 강의를 자동으로 봐 주는 '강의 보기' 탭 (배속·건너뛰기 없이 백그라운드, 가능하면 과목끼리 동시 시청)
+- 변경: saved_courses.py에 list_unwatched_lectures 추가 (data.json에서 출석 X이고 아직 인정 기간 안인 영상, 마감 순). lms/watcher.py 새로 만듦 (재생 창 열기 → 가운데 재생 버튼을 실제 마우스로 누름 → 창 최소화 → 5초마다 재생 위치 확인, 60초 멈추면 재생 버튼 다시, 5분 멈추면 포기, 끝나면 15초 기다린 뒤 닫기, 동시 재생 경고 감지). jobs.py에 watch 추가와 로그인 준비 공통화(_login_credentials). browser.launch_browser에 extra_args, config.py에 WATCH_* 설정(소리 끄기, 백그라운드 재생 멈춤 방지 옵션 등). errors.py에 MultiplePlaybackError. gui/watch_view.py 새 탭 (볼 영상 목록, 시작·중지 버튼, 이번에 본 영상은 목록에서 뺌), app.py에 탭 추가. 테스트: test_saved_courses 2개, lms/test_watcher 4개, test_jobs 1개, gui/test_watch_view 1개 추가
+- 확인: ruff format·check 통과, pytest 67개 통과. 저장된 세션으로 실제 재생 확인 (scratchpad 임시 스크립트, 커밋 안 함): vod 영상(튜터링 오리엔테이션 1:51, 출석 대상 아님)을 jobs.watch로 1배속 끝까지 재생하고 끝 감지까지 확인. xncommons 영상(일본어입문 '입문4', 이미 출석 O)은 40초 재생·최소화 중 재생 계속·중지 버튼 동작 확인. xncommons 영상을 끝까지 재생했을 때 동작과 출석 인정 여부는 확인 못 함. uv run lms-mate로 창이 15초 이상 오류 없이 뜨는 것 확인 (지금 데이터로는 볼 영상이 0개라 목록이 채워진 화면은 못 봄)
+- 결정: 학교 LMS(coursemos learningChecker)가 같은 계정의 동시 재생을 감지해 멈추므로, 과목별 동시 시청 대신 한 번에 한 영상씩 마감 순으로 본다. 감지를 우회하는 코드는 넣지 않는다. 브라우저 창은 재생 버튼을 누른 뒤 최소화하고 소리는 끈다. 대상은 출석 X이고 인정 기간 안인 영상 전부
+
+### 2026-11-16 16:20
+- 요청: 출석부는 없고 학습진도현황만 있는 기초 학습법 특강도 안 본 영상을 찾아 강의 보기로 보게
+- 변경: 같은 주소(report/ubcompletion/progress.php)가 이 과목에서는 user_progress.php의 학습진도현황 표(table.user_progress, 칸: 주제·강의 자료·출석인정 요구시간·총 학습시간)로 열리는 것을 확인. lms/scripts.py에 LEARNING_PROGRESS 추가. parsing/attendance.py에 LearningProgressRow와 progress_to_attendance(학습시간 ≥ 요구시간이면 O, 아니면 X) 추가. collectors/attendance.py: read_progress_page로 온라인출석부 표가 없으면 학습진도현황 표를 읽고, 진도현황 칸이 없어도 영상이 있는 과목이면 진도 페이지를 연다. 테스트 1개 추가
+- 확인: ruff format·check 통과, pytest 68개 통과. 실제로 64123(기초 학습법 특강)만 자료 받기를 돌려 41개 중 27개 O, 14개(저작권 노트 2~15) X로 data.json에 저장되고 list_unwatched_lectures가 14개를 돌려주는 것 확인. uv run lms-mate로 창이 15초 이상 오류 없이 뜨는 것 확인 (강의 보기 탭 화면과 이 14개의 실제 재생은 직접 확인 못 함)
+- 결정: 학습진도현황만 있는 과목은 총 학습시간이 출석인정 요구시간 이상인 영상을 본 것(O)으로 본다
+
+### 2026-11-16 16:45
+- 요청: 메인 화면 과목 카드의 '교과 학부'/'eClass 비교과' 라벨을 저장해 두고, 그걸로 출석을 어느 형식(온라인출석부/학습진도현황)으로 읽을지 정하기
+- 변경: scripts.COURSE_CARDS가 카드의 라벨(.course-label .label)도 읽음. fetcher가 과목별 라벨을 기억해 save_attendance에 넘김. parsing/attendance.py에 is_extracurricular(라벨 → 비교과 True/교과 False/모름 None) 추가, data.json에 course_labels·extracurricular, 출석현황.md에 '과목 종류' 줄 추가. collectors/attendance.read_progress_page가 비교과면 학습진도현황 표, 교과·모름이면 온라인출석부 표를 먼저 읽고, 그 표가 없으면 다른 표를 읽으며 라벨과 안 맞았다고 알림. 테스트 3개 추가
+- 확인: ruff format·check 통과, pytest 71개 통과. 실제로 64123(기초 학습법 특강)·63232(심화프로그래밍)만 자료 받기: data.json에 각각 ['eClass','비교과'] true / ['교과','학부'] false 저장, 출석은 O27·X14 / O2·X1·출석 대상 아님 7로 이전과 같게 읽히고 형식 불일치 알림 없음. 나머지 과목은 다시 받기 전까지 라벨이 비어 있음
+- 결정: 과목 종류 라벨로 읽을 표의 순서만 정하고, 맞는 표가 없으면 다른 표로 읽는다 (라벨 문구가 바뀌거나 예외 과목이 있어도 출석을 놓치지 않게)

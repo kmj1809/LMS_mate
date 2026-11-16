@@ -4,12 +4,15 @@ from datetime import datetime
 
 from lms_mate.lms.parsing.attendance import (
     AttendanceRow,
+    LearningProgressRow,
     VideoLecture,
     WeekStatus,
     attendance_data,
     format_attendance_markdown,
+    is_extracurricular,
     length_to_seconds,
     merge_attendance,
+    progress_to_attendance,
     short_period,
     split_period,
     still_open,
@@ -128,3 +131,44 @@ def test_attendance_data_is_machine_friendly() -> None:
     assert first["attended"] is False
     assert first["viewer_url"] == "https://example.com/viewer.php?i=볼 강의"
     assert data["lectures"][1]["attended"] is None  # 출석 대상 아님
+
+
+def test_progress_to_attendance_uses_studied_time() -> None:
+    # 기초 학습법 특강 학습진도현황에서 본 모양 (2026-11-16)
+    period = "2026-09-01 00:00:00 ~ 2026-11-29 23:59:00"
+    rows = [
+        LearningProgressRow("1", "1-1. 시험대비", "25:03", "27:59", period),
+        LearningProgressRow("22", "2. 저작권 노트 2", "16:43", "", ""),
+        LearningProgressRow("22", "3. 저작권 노트 3", "12:49", "05:00", period),
+        LearningProgressRow("23", "요구시간 모름", "", "01:00", period),
+    ]
+
+    converted = progress_to_attendance(rows)
+
+    assert [row.attended for row in converted] == ["O", "X", "X", "O"]
+    assert converted[0] == AttendanceRow("1", "1-1. 시험대비", "O", period)
+
+
+def test_is_extracurricular_from_card_labels() -> None:
+    # 메인 화면 과목 카드의 라벨 (2026-11-16 확인)
+    assert is_extracurricular(["eClass", "비교과"]) is True
+    assert is_extracurricular(["교과", "학부"]) is False
+    assert is_extracurricular([]) is None
+
+
+def test_course_labels_saved_in_data_and_markdown() -> None:
+    labels = ["eClass", "비교과"]
+
+    data = attendance_data("64123", "기초 학습법 특강", [], [], [], NOW, labels)
+    text = format_attendance_markdown([], [], [], NOW, labels)
+
+    assert data["course_labels"] == ["eClass", "비교과"]
+    assert data["extracurricular"] is True
+    assert "과목 종류: eClass 비교과" in text
+
+
+def test_course_labels_unknown_when_not_given() -> None:
+    data = attendance_data("1", "과목", [], [], [], NOW)
+
+    assert data["course_labels"] == []
+    assert data["extracurricular"] is None
