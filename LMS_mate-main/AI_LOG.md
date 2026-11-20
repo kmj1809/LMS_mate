@@ -1,0 +1,202 @@
+### 2026-11-05 04:40
+- 요청: 경기대 LMS에서 강의계획서·공지사항·PDF(PPT) 자료를 자동으로 내려받는 기능
+- 변경: feat/lms-fetcher 브랜치 생성. playwright 의존성과 ruff·pytest 개발 의존성 추가. src/kgu_noti/{config,parsing,auth,fetcher}.py 신규 작성, __init__.py에 `login`·`fetch` 명령 추가, tests/test_parsing.py 작성. plan.md 설계 결정 2건 추가
+- 확인: ruff format·check 통과, pytest 11개 통과, 가짜 Moodle HTML로 브라우저 스크립트 동작 확인. 실제 LMS 로그인·다운로드는 계정이 없어 실행하지 못함
+
+### 2026-11-05 05:10
+- 요청: __init__.py를 가볍게 하고 기능을 다른 파일로 분리, `kgu-noti login` 타임아웃 해결
+- 변경: 명령줄 코드를 src/kgu_noti/cli.py로 옮기고 __init__.py는 설명만 남김(pyproject 진입점 kgu_noti.cli:main). browser.py 신규(공통 실행 설정, 시스템 프록시 무시). config.py에 PAGE_TIMEOUT_MS(60초)·BYPASS_SYSTEM_PROXY 추가. auth.py는 첫 페이지가 시간 초과돼도 창을 닫지 않음. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 11개 통과, `kgu-noti --help` 동작. 프록시를 끄면 LMS 로그인 페이지 응답 확인(4번 중 2번 성공). 나머지는 서버가 HTML에 응답하지 않아 시간 초과, 원인 미확정
+
+### 2026-11-05 05:40
+- 요청: 로그인 성공 후 실제 수집 테스트
+- 변경: fetcher.py는 과목 본문(#region-main 주차 영역) 안의 링크만 사용(왼쪽 메뉴의 학교 전체 게시판 제외), 과목명을 .coursename h1에서 읽음, 강의계획서는 networkidle까지 대기, 동영상 첨부 건너뜀, 파일 요청 제한시간 180초. browser.py에 open_context 추가(ko-KR·서울 시간대·제한시간). cli.py는 창 띄우기를 기본으로 하고 `--show` 대신 `--headless` 옵션 제공. login의 첫 페이지 대기를 domcontentloaded로 변경. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 11개 통과. 실제 LMS에서 `fetch --course <과목 id>` 성공(18초, 공지 5개, 첨부 6개, 강의계획서 텍스트 정상, PDF 155쪽·12쪽 정상). 강의자료(ubfile) 다운로드는 이 과목에 자료가 없어 아직 확인 못 함. 창 없는 실행은 이번 수정 후 다시 시험하지 않음
+
+### 2026-11-05 06:00
+- 요청: PPT·PDF가 같이 있으면 PDF만 받기, 잘못 받은 폴더 삭제, 저장 위치 안내
+- 변경: parsing.py에 PageLink 이동·file_type 추가, strip_format_suffix·prefer_pdf 추가. fetcher.py는 자료 아이콘으로 파일 종류를 읽고, 시작할 때 `/?lang=ko`로 LMS 언어를 한국어로 전환. 테스트 3개 추가. plan.md 기능 1 체크, 설계 결정 1건 추가. 사용자 허락을 받고 ~/KGU_LMS의 잘못 받은 폴더 2개(262MB) 삭제
+- 확인: ruff·pytest 14개 통과. 실제 LMS에서 테스트 과목 2개 수집 성공(40초, 과목명 한국어, PDF 7개+PPT 1개, PPT 7개 건너뜀). 재실행 때 새로 받는 파일 없음 확인. 창 없는 실행은 이번에도 시험하지 않음
+
+### 2026-11-05 06:20
+- 요청: 저장 폴더를 프로젝트 안으로 옮기고 git에서 제외, 과목 폴더명을 <과목명>_<교수명>으로, 커밋·푸시
+- 변경: config.py 기본 저장 폴더를 <프로젝트>/KGU_LMS로 변경, .gitignore에 /KGU_LMS/ 추가. parsing.py에 course_folder_name 추가(과목 코드 제거 + 교수명). fetcher.py는 메인 화면 과목 카드(.prof)에서 교수명을 읽음. 테스트 1개 추가. 기존 ~/KGU_LMS 자료를 새 이름으로 프로젝트 안으로 옮기고 빈 옛 폴더 삭제. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 15개 통과, git check-ignore로 KGU_LMS 제외 확인. 실제 LMS 재실행에서 새 폴더명(<과목명>_<교수명> 형식) 사용, 다시 받는 파일 없음 확인
+
+### 2026-11-05 06:50
+- 요청: CLAUDE.md 커밋, 쿠키 저장 위치 안내, 강의계획서를 PDF로 저장하는 방법 찾기(뷰어 저장 버튼 → 안 되면 kutis 직접 접속)
+- 변경: fetcher.py 강의계획서 저장을 뷰어 '저장 → PDF' 버튼 클릭 + 다운로드 방식으로 변경(실패 시 HTML), 예전 HTML은 PDF로 대체, LmsFetcher의 headless 인자 제거. cli.py 도움말 수정. plan.md 설계 결정 1건 추가. kutis 직접 접속은 첫 방법이 성공해 시도하지 않음
+- 확인: ruff·pytest 15개 통과. 실제 실행에서 두 과목 강의계획서 PDF 저장 성공(5쪽·3쪽, 첫 페이지 이미지로 내용 확인), 기존 HTML 삭제 확인
+
+### 2026-11-05 07:20
+- 요청: 테스트에서 실제 LMS 링크 빼기, 커진 모듈을 폴더별로 나누기
+- 변경: src/kgu_noti/lms/ 패키지로 재구성(browser·auth·errors·client·scripts·fetcher, collectors/{syllabus,notices,materials}, parsing/{links,names,materials}). git mv로 기존 파일 이력 유지. config.py에 SYLLABUS_HOST 추가, 정규식이 config 주소를 사용. 테스트를 tests/lms/parsing/{test_links,test_names,test_materials}.py로 나누고 실제 과목·글 번호·교수명·파일명을 예시 값으로 교체. 코드 주석의 실제 과목 예시도 교체. plan.md 설계 결정 1건 추가
+- 확인: ruff·pytest 15개 통과, src·tests에서 실제 값 검색 결과 없음. 실제 LMS에서 임시 폴더로 한 과목 전체를 새로 받아 재구성 전과 같은 파일 20개 확인
+
+### 2026-11-05 07:40
+- 요청: 구조 정리분을 커밋하며 버전 0.2.0으로 올리기, 이미 푸시된 기록의 개인정보 지우기
+- 변경: 사용자 요청으로 위 기록 3곳의 실제 과목 id·교수명을 일반 표현으로 바꿈(내용 의미는 유지). `uv version --bump minor`로 0.1.0 → 0.2.0. feat/lms-fetcher 브랜치 기록을 main 기준 커밋 2개(CLAUDE.md 브랜치 규칙 / LMS 수집 기능 전체)로 다시 만들어 강제 푸시. 이전 기록은 로컬 백업 브랜치에 보관
+- 확인: (아래 커밋 직전 검증 결과 참고) ruff·pytest 15개 통과, 새 기록 전체에서 실제 과목·글 번호·교수명 검색 결과 없음
+
+### 2026-11-05 08:10
+- 요청: Windows에서 `uv run kgu-noti login` 실행 시 SyntaxError(multiple exception types must be parenthesized) 해결
+- 변경: src/kgu_noti/lms/client.py의 `except SessionExpiredError, BlockedError:`(Python 3.14 전용 문법)를 괄호로 감싼 형태로 수정. pyproject.toml에 `[tool.ruff] target-version = "py313"` 추가해 ruff format이 다시 괄호를 지우지 않게 하고, ruff check가 3.14 전용 문법을 오류로 잡게 함
+- 확인: ruff format·check 통과, pytest 15개 통과, ruff format 뒤에도 괄호 유지 확인, 예전 문법 예시 파일을 ruff가 invalid-syntax로 잡는 것 확인. Windows에서 직접 실행은 못 함(이 PC는 macOS)
+
+### 2026-11-05 08:30
+- 요청: 수정 코드 커밋·푸시, 하네스(CLAUDE.md)만 올릴 브랜치를 따로 만들어 푸시
+- 변경: feat/lms-fetcher가 이미 main에 병합되어 main 기준 새 브랜치 fix/except-syntax에 위 SyntaxError 수정을 커밋하고 `uv version --bump patch`로 0.2.0 → 0.2.1. 사용자가 고친 CLAUDE.md(docs/plan.md → plan.md 경로 수정)는 main 기준 새 브랜치 chore/harness에 따로 커밋
+- 확인: ruff format·check 통과, pytest 15개 통과. Windows Python이 3.14.0a6(괄호 없는 except 문법은 3.14.0b1부터 지원)이라 오류가 났던 것으로 원인 확인
+
+### 2026-11-05 09:00
+- 요청: 처음 설정 순서를 README에 적고, 브라우저 미설치 오류를 한 줄 안내로 바꾸기
+- 변경: fix/except-syntax 위에 fix/browser-install-guide 브랜치 생성(fix/except-syntax가 아직 main에 병합 전이라 버전 충돌을 피하려고). lms/errors.py에 BrowserNotInstalledError 추가, lms/browser.py가 Playwright의 "Executable doesn't exist" 오류를 이 오류로 바꿈, cli.py가 login·fetch 모두에서 `uv run playwright install chromium` 안내 후 종료. tests/lms/test_browser.py 추가. README.md에 처음 설정·사용법·문제 해결·Python 버전 맞추기 추가(기존 두 줄 유지)
+- 확인: ruff format·check 통과, pytest 16개 통과. 빈 브라우저 폴더(PLAYWRIGHT_BROWSERS_PATH)로 미설치 상황을 재현해 안내 문구와 종료 코드 1 확인, 브라우저가 있을 때 정상 실행 확인. Windows에서 직접 실행은 못 함
+
+### 2026-11-05 09:15
+- 요청: 따로 올렸던 0.2.1(fix/except-syntax)은 취소하고, 이번 작업을 0.2.1로 올리기
+- 변경: fix/browser-install-guide를 main 기준으로 다시 만들어 except 문법 수정·ruff 설정·브라우저 미설치 안내·README를 커밋 하나(0.2.0 → 0.2.1)로 묶음. 원격·로컬 fix/except-syntax 브랜치 삭제. 위 08:30 기록의 fix/except-syntax 커밋은 이 커밋으로 대체됨
+- 확인: ruff format·check 통과, pytest 16개 통과, main 대비 변경 파일이 의도한 것만인지 확인
+
+### 2026-11-05 09:25
+- 요청: 기존 0.2.1 변경사항(except 괄호·ruff 설정)은 취소하고 이번 작업만 적용
+- 변경: src/kgu_noti/lms/client.py를 main과 같게 되돌리고(괄호 없는 except), pyproject.toml의 `[tool.ruff] target-version = "py313"` 삭제. 브라우저 미설치 안내·README·버전 0.2.1은 유지
+- 확인: ruff format·check 통과, pytest 16개 통과, main 대비 남은 변경이 이번 작업 파일뿐인지 확인
+
+
+### 2026-11-06 10:00
+- 요청: 공지사항 저장 폴더 이름을 (주소번호)_(제목)에서 (공지번호)_(제목)_(올라온 날짜 MM-DD)로 바꾸기
+- 변경: feat/notice-folder-name 브랜치 생성(fix/browser-install-guide 위). lms/parsing/articles.py 추가(본문의 '작성일 : YYYY-MM-DD'에서 MM-DD 추출), parsing/names.py에 article_folder_name 추가(제목만 줄여 번호·날짜 보존), collectors/notices.py가 bwid 오름차순으로 1부터 공지번호를 붙이고 글을 연 뒤 날짜로 폴더 이름을 만듦. 폴더 이름으로는 이미 받은 글을 알 수 없어 본문.md의 '원본:' 주소의 bwid로 건너뛰기 판단. 테스트 test_articles.py, collectors/test_notices.py, test_names.py에 추가
+- 확인: ruff format·check 통과, pytest 23개 통과. 실제 LMS 접속 실행은 못 함
+
+### 2026-11-06 10:15
+- 요청: 이미 받아 둔 공지 폴더 이름을 새 형식으로 바꾸기
+- 변경: KGU_LMS/*/공지사항 아래 폴더 36개를 '<공지번호>_<제목>_<MM-DD>'로 이름만 변경(내용은 그대로). 번호는 과목별로 bwid 오름차순, 제목은 본문.md 첫 줄, 날짜는 본문의 작성일에서 가져옴. 일회성 스크립트는 프로젝트 밖(임시 폴더)에서 실행
+- 확인: 미리보기로 36개 모두 새 이름·충돌 없음 확인 후 적용, 적용 뒤 36개 모두 새 형식인지 확인
+
+### 2026-11-06 10:30
+- 요청: 공지 폴더 이름 변경 작업을 0.2.2로 커밋
+- 변경: feat/notice-folder-name에서 `uv version --bump patch`(0.2.1 → 0.2.2) 후 커밋 12baafb. 푸시는 안 함
+- 확인: 커밋 전 ruff format·check 통과, pytest 23개 통과(이전 기록)
+- 결정: 새 기능 규칙(minor) 대신 사용자 요청대로 patch(0.2.2)로 올림. 폴더 구조만 바뀐 변경이라서
+
+### 2026-11-06 10:40
+- 요청: 아이디·비밀번호로 로그인 자동화(암호화 저장). 기본은 쿠키 로그인, 사용자가 옵션을 켜면 자동 로그인
+- 변경: feat/notice-folder-name 위에 feat/auto-login 브랜치 생성. `uv add keyring`. config.py에 LMS_LOGIN_URL·AUTO_LOGIN_FILE·KEYRING_SERVICE·LOGIN_TIMEOUT_MS 추가. lms/credentials.py 추가(비밀번호는 keyring, 아이디는 ~/.kgu_noti/auto_login.json, 파일이 있으면 자동 로그인 켜짐). lms/auth.py에 save_session·log_in_with_password(#username·#password 입력 후 로그인 페이지를 벗어나는지 확인)·enable_auto_login(로그인 성공 뒤에만 저장) 추가. errors.py에 LoginFailedError. cli.py에 `auto-login on|off` 추가, fetch가 세션 없음·만료 시 자동 로그인 켜져 있으면 재로그인 후 이어받기. tests/lms/test_credentials.py 추가(가짜 keyring). README에 자동 로그인 설명
+- 확인: ruff format·check 통과, pytest 27개 통과, `auto-login --help` 출력 확인. LMS 로그인 폼 구조는 실제 페이지를 열어 확인(username·password 입력칸, submit 버튼). 실제 아이디·비밀번호로 로그인은 못 해 봄, 윈도우 실행도 못 해 봄
+- 결정: 비밀번호 암호화는 직접 하지 않고 keyring으로 운영체제 보관함에 맡김(열쇠를 같은 PC에 두는 자체 암호화는 보호 효과가 거의 없어서). 쿠키 로그인이 기본이고 자동 로그인은 `auto-login on`으로 켰을 때만 사용
+
+### 2026-11-06 11:00
+- 요청: 자동 로그인 커밋하고 전부 푸시
+- 변경: feat/auto-login에서 `uv version --bump minor`(0.2.2 → 0.3.0) 후 커밋 b3a6e67. feat/notice-folder-name·feat/auto-login 두 브랜치를 origin에 푸시(fix/browser-install-guide는 이미 원격과 같음). main에는 병합·푸시하지 않음
+- 확인: 사용자가 실제 자동 로그인 동작 확인. 푸시 후 두 브랜치가 원격을 추적하는지 확인
+
+### 2026-11-06 11:15
+- 요청: README 작성하고 3.1로 푸시
+- 변경: README.md 전체 정리(소개, 기능 체크리스트, 처음 설정, 사용법·옵션, 저장 구조, 자동 로그인, 문제 해결 표, Python 버전, 개발용 폴더 구조·검증 명령). 작업 중 로컬이 main(0.3.0 병합 완료)으로 바뀌어 있어, main 기준 새 브랜치 docs/readme에서 `uv version --bump patch`(0.3.0 → 0.3.1) 후 커밋·푸시. main에는 푸시하지 않음
+- 확인: README의 동작 설명(PDF 우선, 저장 구조, 옵션)을 코드와 대조. 코드 변경이 없어 ruff·pytest는 다시 돌리지 않음
+- 결정: 문서만 바뀐 작업은 버전을 올리지 않는 규칙이지만 사용자 요청대로 0.3.1로 올림("3.1"을 0.3.1로 해석)
+
+### 2026-11-06 11:40
+- 요청: GUI로도 쓸 수 있게 만들기
+- 변경: main(0.3.1 병합 완료) 기준 feat/gui 브랜치 생성. `uv add flet`(1.1.0). src/kgu_noti/gui.py 추가(로그인 상태 표시, 직접 로그인 + '로그인 완료' 버튼, 자동 로그인 켜기 입력창·끄기, 저장 폴더 지정, 자료 받기, 폴더 열기, 진행 기록. 작업은 page.run_thread로 별도 스레드에서 돌리고 print 출력을 LineWriter로 진행 기록에 옮김). pyproject에 `kgu-noti-gui` 실행 명령 추가. 터미널 입력을 auth.py에서 cli.py로 옮김(login은 wait_for_user 함수를 받고, enable_auto_login은 Credentials를 받음). cli.py의 오류 안내를 friendly_errors()로 묶어 GUI도 같이 씀. credentials.py에 키체인을 열지 않고 아이디만 읽는 auto_login_username 추가. tests/test_gui.py, test_credentials.py에 테스트 추가. README에 GUI 실행법, plan.md에 결정 추가
+- 확인: ruff format·check 통과, pytest 30개 통과, `kgu-noti --help` 정상. `uv run kgu-noti-gui`로 창이 오류 없이 뜨는 것 확인(처음 실행 때 버튼 내용 없음 검증 오류를 고침). 창 안에서 로그인·자료 받기 버튼을 실제로 눌러 보는 것은 못 함
+- 결정: GUI 라이브러리는 Flet(사용자 선택), 첫 범위는 로그인 관리와 자료 받기 + 진행 기록(사용자 선택)
+
+### 2026-11-06 16:25
+- 요청: 명령줄은 터미널에서 쓰고, GUI는 더블클릭으로 바로 실행할 수 있게 실행 파일 만들기
+- 변경: 프로젝트 폴더에 맥 실행기 KGU_Noti.app 추가(Contents/Info.plist, Contents/MacOS/KGU_Noti 셸 스크립트: uv를 흔한 설치 위치에서 찾아 `uv run kgu-noti-gui`를 백그라운드로 실행, 출력은 ~/.kgu_noti/gui.log, 8초 안에 실패로 끝나면 오류 창. LSUIElement로 실행기 자체는 Dock에 안 뜸). 윈도우 실행기 KGU_Noti.bat 추가(uvw가 있으면 명령 창 없이, 없으면 uv를 최소화 창으로 실행). .gitattributes 추가(*.bat은 CRLF). README의 GUI 사용법 갱신
+- 확인: `open KGU_Noti.app`으로 실행해 GUI 창(Flet)과 kgu-noti-gui 프로세스가 뜨는 것 확인(터미널 PATH 없이 실행되는 상황). Info.plist는 plutil 검사 통과. 윈도우 .bat은 윈도우가 없어 실행해 보지 못함
+- 결정: 독립 실행 파일(.exe/.app 빌드) 대신 프로젝트 폴더의 uv를 부르는 바로가기 실행기로 만듦(사용자 선택). 코드 수정이 바로 반영되고 빌드가 필요 없어서
+
+### 2026-11-06 16:40
+- 요청: .gitattributes 역할 설명, GUI·실행기 작업 커밋·푸시
+- 변경: feat/gui에서 `uv version --bump minor`(0.3.1 → 0.4.0) 후 GUI(gui.py)·실행기(KGU_Noti.app, KGU_Noti.bat)·.gitattributes·관련 리팩터링을 한 커밋으로 묶어 origin/feat/gui에 푸시. main에는 푸시하지 않음
+- 확인: 커밋 전 ruff format·check 통과, pytest 30개 통과(직전 실행)
+
+### 2026-11-06 17:25
+- 요청: 크롤링할 때 과목 화면의 진도현황(출석·결석 현황)도 확인해 저장
+- 변경: feat/gui 위에 feat/attendance 브랜치 생성(feat/gui가 아직 main 병합 전이라). scripts.py에 ATTENDANCE_SUMMARY(과목 첫 화면 .user_attendance_table의 주차별 상태·합계와 각 영상의 출석인정기간)·LECTURE_PROGRESS(온라인출석부 table.user_progress_table, rowspan 처리) 추가. lms/parsing/attendance.py 추가(WeekStatus·LectureProgress, short_period·period_end·still_open, format_attendance_markdown: 아직 볼 수 있는 미출석 강의와 기간 지난 강의를 나눠 맨 위에 표시). lms/collectors/attendance.py 추가(<과목>/출석현황.md 저장, 아직 안 본 강의는 진행 기록에 알림). fetcher.py가 과목 첫 화면에서 진도현황을 읽고 마지막에 저장. tests/lms/parsing/test_attendance.py 추가. README 저장 구조 갱신
+- 확인: ruff format·check 통과, pytest 34개 통과. 저장된 세션으로 실제 8개 과목에서 출석 현황만 따로 실행해 확인(진도현황 없는 2개 과목은 건너뜀, 62412의 9주차 미시청 강의가 '아직 안 본 강의(11-08 23:59까지)'로 표시됨). 결과는 임시 폴더에 저장했고 KGU_LMS에는 쓰지 않음. 전체 fetch는 돌려 보지 않음
+- 결정: 온라인출석부 페이지의 개인정보 표(학번·이름·휴대전화)와 열람 기록 표(IP 주소)는 저장하지 않음
+
+### 2026-11-06 18:50
+- 요청: 영상 강의마다 영상 길이(필요 시간 아님)를 강의 개요 화면에서 가져오고, 강의 영상별의 필요 시간·학습 시간은 빼기
+- 변경: scripts.py ATTENDANCE_SUMMARY가 영상 옆 '출석인정기간 : <기간>, <길이>'의 .text-info에서 길이를 읽어 lecture_info(기간·길이)로 돌려줌. LECTURE_PROGRESS에서 요구 시간·학습 시간 읽기 삭제. parsing/attendance.py의 LectureProgress에서 required_time·studied_time 빼고 length 추가, 강의 영상별 표를 '주차 | 강의 | 출석 인정 기간 | 영상 길이 | 출석'으로, 안 본 강의 목록도 '학습/필요' 대신 '영상 길이'로 바꿈. collectors/attendance.py가 과목 첫 화면 값으로 길이와 빠진 기간을 채움. 테스트·README 문구 갱신
+- 확인: ruff format·check 통과, pytest 34개 통과. 실제 8개 과목에서 다시 실행해 영상 길이 확인(심화프로그래밍 '2주차 강의(출석 X)' → 02:28:06, 사용자 예시와 같음). 결과는 임시 폴더에 저장
+
+### 2026-11-06 18:55
+- 요청: 출석현황.md를 지우고 자료 받기를 다시 했는데 내용이 안 바뀜, 코드 확인
+- 변경: 코드 변경 없음
+- 확인: 원인은 18:27에 실행된 GUI가 수정 전 코드를 메모리에 올린 채로 18:48에 파일을 다시 쓴 것(프로세스 시작 시각과 파일 저장 시각으로 확인). `uv run kgu-noti fetch --course 62412`로 다시 받아 새 형식(영상 길이 열)으로 저장되는 것 확인. 코드를 고친 뒤에는 GUI를 다시 켜야 반영된다고 안내
+
+### 2026-11-06 19:05
+- 요청: 온라인출석부까지 들어가지 않고 강의개요(과목 첫 화면)만으로 출석 정보를 받을 수 없는지
+- 변경: 코드 변경 없음
+- 확인: 과목 첫 화면 HTML에서 본 영상(입문4)과 안 본 영상(입문9-10)의 활동 항목을 비교. 제목·기간·길이 외에 완료 표시가 없어 영상별 출석 O/X는 첫 화면에서 알 수 없음(주차별 출석만 있음)
+- 결정: 영상별 출석을 정확히 알기 위해 지금처럼 과목마다 온라인출석부를 한 번 더 연다(사용자 선택)
+
+### 2026-11-06 19:15
+- 요청: 나중에 영상 자동 보기 기능에 쓰도록 영상 강의 링크도 저장, 출석 인정이 안 되는 영상 강의도 가져오기
+- 변경: 영상 목록의 기준을 온라인출석부에서 과목 첫 화면으로 바꿈. scripts.py에 COURSE_VIDEOS 추가(xncommons·vod 활동 전부: 주차, 제목, 영상 페이지 url, onclick의 재생 창 viewer_url, 기간, 길이), ATTENDANCE_SUMMARY는 주차별 출석·합계만, LECTURE_PROGRESS는 주차·제목·O/X·기간만 읽음. parsing/attendance.py 재작성(VideoLecture·AttendanceRow, merge_attendance로 제목 기준 합치기 — 온라인출석부에 없는 영상은 attended=None, 첫 화면에 없는 출석부 줄은 링크 없이 뒤에 붙임, week_label·split_period·length_to_seconds, 마크다운은 제목에 링크·출석 '-' 표시, attendance_data로 JSON 구조 생성). collectors/attendance.py가 출석현황.md와 data.json을 함께 저장, 진도현황이 없는 과목도 영상이 있으면 저장. fetcher 연결, 테스트·README 갱신
+- 확인: ruff format·check 통과, pytest 37개 통과. 실제 8개 과목에서 실행(임시 폴더 저장): 컴퓨터과학개론 3교시 영상 2개·심화프로그래밍 해설 영상 6개가 '-'로, 진도현황 없는 교수학습개발센터 과목 영상 41개·1개도 저장됨. 온라인출석부 줄이 모두 첫 화면 영상과 맞춰져 링크 없는 항목 0개
+- 결정: 프로그램용 데이터는 data.json(키 영어, 날짜 ISO, 길이 초, 출석 true/false/null)으로 저장하고 md는 사람용으로 둠
+
+### 2026-11-06 20:23
+- 요청: 출석 작업을 커밋하고, 명령줄 방식을 없애 GUI로만 작동하게 바꾸기
+- 변경: feat/attendance에 0.5.0 커밋(ce6e817). 새 브랜치 refactor/gui-only에서 src/kgu_noti/cli.py 삭제, 자료 받기·오류 메시지를 src/kgu_noti/jobs.py로 옮김(SystemExit 대신 JobError, 메시지를 버튼 이름 기준으로). gui.py에 '과목 번호' 칸 추가(숫자·과목 주소, 비우면 전체). pyproject의 kgu-noti가 GUI를 열게 하고 kgu-noti-gui는 예전 바로 가기용으로 남김. 실행기 2개가 kgu-noti 실행. README 사용법·자동 로그인·문제 해결을 버튼 기준으로 다시 씀. tests/test_jobs.py 추가
+- 확인: ruff format·check 통과, pytest 44개 통과. uv run kgu-noti로 창이 12초 이상 떠 있는 것 확인(실제 자료 받기는 안 돌림)
+- 결정: 명령줄 없이 GUI만 둔다. --headless 옵션은 없앰(LMS가 창 없는 브라우저에 응답하지 않는 경우가 많음)
+
+### 2026-11-06 20:28
+- 요청: 헤드리스 옵션을 마지막으로 한 번 더 테스트하고, 안 되면 영구 삭제
+- 변경: src/kgu_noti/lms/browser.py의 launch_browser에서 headless 인자를 없애고 항상 창을 띄우게 함(이유와 테스트 결과를 docstring에 기록). jobs.py·auth.py 호출부 정리
+- 확인: 과목 62412를 임시 폴더로 받는 스크립트로 비교. 헤드리스는 LMS 첫 화면에서 60초 시간 초과로 실패, 창을 띄운 경우 20초에 성공. ruff format·check 통과, pytest 44개 통과
+- 결정: 헤드리스는 다시 넣지 않는다 (LMS가 창 없는 브라우저에 응답하지 않음)
+
+### 2026-11-06 21:02
+- 요청: 자동 로그인을 기본으로·쿠키 사용은 사용자 설정으로, 로그인 설정을 따로 만든 설정 화면으로, GUI 폴더 구조 정리
+- 변경: settings.py(새, ~/.kgu_noti/settings.json에 login_method 저장, 기본 "auto") 추가, config.py에 SETTINGS_FILE. jobs.fetch가 login_method를 받아 자동(계정 필수·세션 만료 시 재로그인)/직접(세션 필수) 구분. credentials.py는 다른 아이디로 저장하면 예전 비밀번호를 보관함에서 지움. gui.py를 gui/ 폴더로 나눔: app.py(왼쪽 메뉴·진행 기록·run_job), fetch_view.py, settings_view.py(로그인 방식 선택, 계정 저장·지우기, 브라우저에서 로그인, 세션 지우기), widgets.py(section_card 등으로 들여쓰기 줄임). 로그인 준비가 안 됐으면 설정 탭에서 시작. auth.py 설명 수정. README 사용 순서·로그인 방식·문제 해결·개발 구조 갱신. 테스트: tests/test_settings.py, test_jobs.py·test_credentials.py 추가분, tests/test_gui.py → tests/gui/test_widgets.py
+- 확인: ruff format·check 통과, pytest 49개 통과. uv run kgu-noti로 창이 15초 이상 오류 없이 떠 있는 것 확인 (버튼 동작과 화면 모양은 직접 확인 못 함)
+- 결정: 로그인 방식은 설정에서 선택(자동 기본, 직접은 쿠키만). 설정은 왼쪽 메뉴 탭, 진행 기록은 탭 공용
+
+### 2026-11-06 21:42
+- 요청: LMS 비밀번호 입력창에서 영어로 바꾸거나 영어만 입력되게
+- 변경: gui/widgets.py에 keep_english_only(ASCII 영어·숫자·기호만 남김) 추가. gui/settings_view.py 비밀번호 칸에 안내 문구(한/영 키)와 on_change 추가: 한글이 들어오면 지우고 칸 아래에 빨간 안내 표시. tests/gui/test_widgets.py에 테스트 2개
+- 확인: ruff format·check 통과, pytest 51개 통과. Flet TextField에 helper·error 값이 들어가는 것 확인 (실제 창에서 한글 입력은 직접 확인 못 함)
+- 결정: 운영체제 한/영 상태를 프로그램이 직접 바꾸지 않는다 (Flet에 기능이 없고, 운영체제마다 다른 추가 라이브러리가 필요해서). 대신 영어 외 글자를 걸러 낸다
+
+### 2026-11-06 21:45
+- 요청: 비밀번호 칸이 아래 안내 글자 때문에 위로 밀려 아이디 칸과 높이가 안 맞는 문제 고치기
+- 변경: gui/settings_view.py에서 아이디·비밀번호 칸이 있는 줄을 위쪽 기준 정렬(vertical_alignment=START)로 바꿈
+- 확인: ruff format·check 통과, pytest 51개 통과 (화면 모양은 직접 확인 못 함)
+
+### 2026-11-06 21:48
+- 요청: 자료 받기 탭의 저장 위치 입력칸을 설정 탭으로 옮기기
+- 변경: settings.py에 save_dir(기본 DEFAULT_SAVE_DIR)과 save_path() 추가. gui/settings_view.py에 '저장 위치' 카드(입력하면 바로 저장, 폴더 열기, 기본 폴더로). gui/fetch_view.py는 입력칸 대신 현재 저장 위치를 글자로 보여 주고 받기·폴더 열기에 설정값 사용. gui/app.py는 탭을 열 때마다 그 탭을 refresh해 다른 탭에서 바꾼 설정 반영. README 사용 순서·저장 파일 표 갱신. tests/test_settings.py 테스트 추가
+- 확인: ruff format·check 통과, pytest 53개 통과. uv run kgu-noti로 창이 15초 이상 오류 없이 떠 있는 것 확인 (화면 모양은 직접 확인 못 함)
+- 결정: 저장 위치는 설정 값으로 저장해 다음 실행에도 유지
+
+### 2026-11-07 21:12
+- 요청: 파일명·주소 등 프로젝트 이름을 모두 LMS Mate로 바꾸기 (키체인 이름도 바꾸되, 예전 키체인 삭제는 개인용 임시 코드로만)
+- 변경: 팀원이 0.5.0~0.7.0을 main에 병합하고 refactor/gui-only를 지운 것을 확인하고, origin/main에서 새 브랜치 refactor/rename-lms-mate를 만들어 작업. src/kgu_noti → src/lms_mate, KGU_Noti.app/.bat → LMS_Mate.app/.bat(실행 파일·Info.plist 포함, .bat CRLF 유지), pyproject 이름 lms-mate·명령 lms-mate(예전 별칭 kgu-noti-gui 삭제)·설명, 설정 폴더 ~/.kgu_noti → ~/.lms_mate, 키체인 서비스 kgu-noti → lms-mate, 창 제목·README 제목은 'LMS Mate'. 모든 import·테스트·README 갱신. AI_LOG·plan.md의 예전 기록은 그대로 둠. 로컬 원격 주소를 github.com/kmj1809/LMS_Mate.git으로 바꿈. 개인용 remove_old_kgu_noti_keychain.py(예전 키체인 항목 삭제)는 .git/info/exclude로 커밋에서 제외
+- 확인: ruff format·check 통과, pytest 53개 통과. uv run lms-mate로 창이 15초 이상 오류 없이 떠 있는 것 확인. Info.plist plutil 검사·실행기 bash 문법 검사 통과. 임시 키체인 삭제 스크립트는 실행하지 않음
+- 결정: 이름은 LMS Mate. 예전 설정·키체인을 옮기는 코드는 정식 코드에 넣지 않음 (새 이름에서는 계정을 다시 저장)
+
+### 2026-11-07 21:17
+- 요청: 이름 바꾸기 작업을 0.7.1로 커밋, 받아 둔 KGU_LMS 폴더 이름도 바꾸기 (다시 받지 않게)
+- 변경: 기본 저장 폴더 KGU_LMS → LMS_Mate_Data (config.py, README). 실제 폴더도 mv로 옮김(과목 8개, 190M, 이미 받은 자료 건너뛰기 그대로 동작). .gitignore에 /LMS_Mate_Data/ 추가, 예전 /KGU_LMS/는 다른 PC용으로 남김
+- 확인: git check-ignore로 두 폴더 모두 커밋 제외 확인. ruff format·check, pytest 결과는 커밋 직전 실행 결과 참고
+
+### 2026-11-09 16:30
+- 요청: 동영상 강의 시청 기간 인식 및 마감 임박 순 알림, 미제출 과제 마감 임박 알림, 알림 시간 공백 사용자 지정, 공지사항 일정 캘린더 추가 및 핸드폰 캘린더/알림 연동 기능 추가 (테스트는 실행하지 않음, 안드로이드 별도 앱 빌드는 제외)
+- 변경: 버전 0.7.1 → 0.8.0. src/lms_mate/lms/scripts.py에 과제 목록/상세 스크립트 추가. src/lms_mate/lms/parsing/{assignments,schedules}.py 신규(과제 마감/제출 판별, 공지사항 본문 일정/키워드 추출). src/lms_mate/lms/collectors/assignments.py 신규(과제현황.md, assignments.json 저장). collectors/notices.py에 공지일정.json 연동. src/lms_mate/calendar_export.py 신규(iCalendar .ics 생성, VALARM 스마트폰 알림 트리거 포함). src/lms_mate/alerts.py 신규(마감 임박 순 강의/과제 정렬, 사용자 설정 시간 공백 및 ntfy.sh 스마트폰 푸시 발송). settings.py에 알림 시간 공백/간격 및 핸드폰 토픽 설정 추가. gui/alerts_view.py 신규('알림·캘린더' 탭), gui/settings_view.py에 알림/핸드폰 설정 카드 추가, gui/app.py에 탭 연결. jobs.py가 수집 후 캘린더 생성 및 알림 발송 연동. plan.md 갱신
+- 확인: 사용자 명시 요청에 따라 pytest 및 브라우저 테스트는 실행하지 않음. 코드 정적 구조 및 모듈 간 연결 확인 완료
+- 결정: 스마트폰 캘린더 연동은 표준 iCalendar(.ics) 파일과 VALARM으로 제공하고, 스마트폰 즉시 푸시 알림은 별도 복잡한 서버 가입 없이 토픽으로 동작하는 ntfy.sh를 활용. 동영상 강의와 과제 알림의 시간 공백(간격) 및 마감 전 기준 시간은 사용자가 설정 탭에서 직접 시간 단위로 지정 가능하도록 함
+
+### 2026-11-09 17:25
+- 요청: GUI에서 일정 시간 위에 [시간으로 설정 / 일로 설정 / 둘 다 선택] 단추를 두고, 원하는 일정 시간(예: 3일 전, 6시간 전, 1일 12시간 전 등)을 추가 버튼으로 자유롭게 등록할 수 있도록 구현
+- 변경: settings.py에 alert_unit_mode("hours"|"days"|"both") 및 custom_alert_times 목록 모델 추가. gui/settings_view.py에 SegmentedButton([시간으로 설정], [일로 설정], [둘 다 선택]) 및 [일], [시간] 입력창, [원하는 일정 시간 추가] 버튼, 등록된 일정 시간 칩(Chip) 목록 UI 구현. 삭제 기능(on_delete) 및 중복 방지, 내림차순 정렬 적용. calendar_export.py와 alerts.py에 등록된 일정 시간 목록이 VALARM 및 알림 감지에 연동되도록 연결
+- 확인: Flet SegmentedButton 모드 전환 및 일/시간/둘 다 추가 기능 테스트 통과, 칩 목록 정상 렌더링 확인
+
+
