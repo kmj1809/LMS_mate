@@ -37,10 +37,14 @@ COURSE_NAME = """
 """
 
 # 메인 화면의 과목 카드에서 (과목 링크, 교수명)을 모은다.
+# 메인 화면의 과목 카드: 주소, 교수명, 과목 종류 라벨
+# labels 예: ['교과', '학부'] (대학 수업), ['eClass', '비교과'] (기초 학습법 특강 같은 비교과)
 COURSE_CARDS = """
 () => Array.from(document.querySelectorAll('a.course_link')).map(a => {
   const prof = a.querySelector('.prof');
-  return { href: a.href, professor: prof ? prof.innerText.trim() : '' };
+  const labels = Array.from(a.querySelectorAll('.course-label .label'))
+    .map(label => label.innerText.trim()).filter(text => text);
+  return { href: a.href, professor: prof ? prof.innerText.trim() : '', labels };
 })
 """
 
@@ -106,6 +110,40 @@ COURSE_VIDEOS = r"""
     length: length ? length.textContent.replace(/^[\s,]+/, '').trim() : '',
   };
 })
+"""
+
+# 학습진도현황 표: 출석부가 없는 과목(예: 기초 학습법 특강)의 같은 주소는 이 표로 열린다.
+# (report/ubcompletion/progress.php -> user_progress.php, 2026-11-16 확인) 표가 없으면 null.
+# 칸: [주제, 강의 자료, 출석인정 요구시간, 총 학습시간]. 출석 O/X 칸은 없다.
+# 한 주제에 영상이 여러 개면 주제 칸이 여러 줄에 걸쳐(rowspan) 있어서, 칸이 3개인 줄은 앞 주제를 쓴다.
+# 총 학습시간 칸 예: '27:59상세보기 (1)' -> 앞의 시간만, 아직 안 봤으면 빈 칸.
+# [{week: '22', title: '2. 대학생을 위한 저작권 노트 2', required: '16:43', studied: '',
+#   period: '2026-09-01 00:00:00 ~ 2026-11-29 23:59:00'}, ...]
+LEARNING_PROGRESS = r"""
+() => {
+  const table = document.querySelector('table.user_progress');
+  if (!table) return null;
+  const rows = [];
+  let week = '';
+  for (const tr of table.querySelectorAll('tr')) {
+    const cells = Array.from(tr.querySelectorAll('td'));
+    if (cells.length === 0) continue;  // 머리글 줄
+    if (cells.length === 4) week = cells.shift().textContent.trim();
+    if (cells.length !== 3) continue;
+    const title = cells[0].textContent.trim();
+    if (!title) continue;
+    const studied = (cells[2].textContent.match(/^\s*(\d+(?::\d+)+)/) || [])[1] || '';
+    const button = cells[2].querySelector('button');
+    const period = button ? (button.title || '').match(/\(([^()]*~[^()]*)\)\s*$/) : null;
+    rows.push({
+      week, title,
+      required: cells[1].textContent.trim(),
+      studied,
+      period: period ? period[1].trim() : '',
+    });
+  }
+  return rows;
+}
 """
 
 # 온라인출석부(report/ubcompletion) 표: 출석 대상 영상마다 한 줄. 표가 없으면 null.

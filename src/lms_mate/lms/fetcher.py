@@ -75,6 +75,8 @@ class LmsFetcher:
         self.client = LmsClient(context, save_dir)
         self.save_dir = save_dir
         self._professors: dict[str, str] = {}  # 과목 id -> 교수명 (메인 화면에서 읽음)
+        # 과목 id -> 과목 종류 라벨 (메인 화면에서 읽음. 예: ['eClass', '비교과'])
+        self._labels: dict[str, list[str]] = {}
         self._on_progress = on_progress
 =======
 
@@ -95,6 +97,7 @@ class LmsFetcher:
             card_id = get_query_param(card["href"], "id")
             if card_id:
                 self._professors[card_id] = card["professor"]
+                self._labels[card_id] = card["labels"]
 
         if not course_ids:
             course_ids = list(self._professors) or extract_course_ids(
@@ -181,6 +184,7 @@ class LmsFetcher:
             step += 1
 
         report("출석 현황")
+<<<<<<< HEAD
         save_attendance(client, course_id, course_page_attendance, course_dir)
 =======
         for material in chosen:
@@ -190,6 +194,15 @@ class LmsFetcher:
         save_attendance(client, course_id, course_page_attendance, course_dir)
         fetch_and_save_assignments(client, course_id, course_name, course_dir)
 >>>>>>> b1bdca7 (first_try)
+=======
+        save_attendance(
+            client,
+            course_id,
+            course_page_attendance,
+            course_dir,
+            self._labels.get(course_id, []),
+        )
+>>>>>>> fc56fd8d34a0124df9eee0dbb867c66c135d4187
 
 
 def _split_course_links(

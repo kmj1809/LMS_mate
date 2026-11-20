@@ -54,6 +54,7 @@ DOWNLOAD_TIMEOUT_MS = 180_000
 # 받지 않을 파일 확장자. 강의 소개 영상 같은 동영상은 용량이 커서 기본으로 건너뛴다.
 SKIP_FILE_EXTENSIONS = {".mp4", ".avi", ".mov", ".wmv", ".mkv", ".m4v"}
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 
 # 스마트폰 캘린더 연동용 기본 iCalendar (.ics) 파일 경로
@@ -63,3 +64,30 @@ DEFAULT_CALENDAR_FILE = DEFAULT_SAVE_DIR / "lms_mate_calendar.ics"
 NOTICES_SCHEDULES_FILENAME = "공지일정.json"
 
 >>>>>>> b1bdca7 (first_try)
+=======
+
+# ---------- 강의 보기 (영상 자동 재생) ----------
+
+# 강의 보기 때 브라우저 실행 옵션.
+# - 소리를 끈다. (영상은 1배속 그대로 재생되고, 컴퓨터 스피커로만 소리가 안 나온다)
+# - 창을 최소화해도 Chromium이 영상·타이머를 멈추거나 늦추지 않게 한다.
+WATCH_BROWSER_ARGS = [
+    "--mute-audio",
+    "--disable-background-media-suspend",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+]
+
+# 재생 상태를 몇 초마다 확인할지
+WATCH_CHECK_SECONDS = 5
+
+# 재생 위치가 이 시간(초) 동안 그대로면 재생 버튼을 다시 누른다
+WATCH_STALL_SECONDS = 60
+
+# 재생 위치가 이 시간(초) 동안 그대로면 그 영상은 포기하고 다음 영상으로 넘어간다
+WATCH_GIVE_UP_SECONDS = 300
+
+# 영상이 끝난 뒤 창을 닫기 전에 기다리는 시간(초). 마지막 진도가 학교 서버에 보고되게 한다.
+WATCH_END_WAIT_SECONDS = 15
+>>>>>>> fc56fd8d34a0124df9eee0dbb867c66c135d4187
