@@ -33,7 +33,7 @@ class PageLink:
 
 class LinkKind(Enum):
     BOARD = "board"  # 게시판 (mod/ubboard/view.php)
-    MATERIAL = "material"  # 강의 자료 (mod/ubfile, mod/resource)
+    MATERIAL = "material"  # 강의 자료 (mod/ubfile, mod/resource, 폴더 mod/folder)
     FILE = "file"  # 바로 받을 수 있는 파일 (pluginfile.php)
 
 
@@ -70,7 +70,10 @@ def classify_link(href: str) -> LinkKind | None:
     path = urlparse(href).path
     if path.endswith("/mod/ubboard/view.php"):
         return LinkKind.BOARD
-    if path.endswith(("/mod/ubfile/view.php", "/mod/resource/view.php")):
+    # 폴더(mod/folder)는 열면 안에 든 파일 링크가 보이는 페이지라, 자료 안내 페이지처럼 받는다.
+    if path.endswith(
+        ("/mod/ubfile/view.php", "/mod/resource/view.php", "/mod/folder/view.php")
+    ):
         return LinkKind.MATERIAL
     if "/pluginfile.php/" in path:
         return LinkKind.FILE

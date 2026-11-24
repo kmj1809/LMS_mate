@@ -9,7 +9,13 @@ from datetime import datetime
 
 import flet as ft
 
-from lms_mate.gui.widgets import RunJob, ShowProgress, section_card, small_text
+from lms_mate.gui.widgets import (
+    OnScreen,
+    RunJob,
+    ShowProgress,
+    section_card,
+    small_text,
+)
 from lms_mate.jobs import watch
 from lms_mate.lms.watcher import format_clock
 from lms_mate.saved_courses import PendingLecture, list_unwatched_lectures
@@ -17,14 +23,17 @@ from lms_mate.settings import load_settings
 
 
 class WatchView:
-    def __init__(self, run_job: RunJob, show_progress: ShowProgress) -> None:
+    def __init__(
+        self, run_job: RunJob, show_progress: ShowProgress, on_screen: OnScreen
+    ) -> None:
         self.run_job = run_job
         self.show_progress = show_progress
+        self.on_screen = on_screen
         # 중지 버튼을 누르면 켜진다. 재생 작업이 이 값을 보고 멈춘다.
         self.stop_requested = threading.Event()
         self.running = False
-        # 이번에 끝까지 본 영상 (재생 창 주소). data.json은 '자료 받기'를 다시 해야 바뀌므로,
-        # 그 전까지 목록에서 빼 두려고 기억한다.
+        # 이번 작업에서 끝까지 본 영상 (재생 창 주소). 출석을 다시 받기 전(작업 중)에도
+        # 목록에서 바로 빼려고 기억한다. 작업이 끝나 출석을 다시 받으면 비운다.
         self.watched: set[str] = set()
         self.lectures: list[PendingLecture] = []
 
@@ -46,7 +55,8 @@ class WatchView:
                 "출석이 안 된 영상 강의를 마감이 빠른 순서로 하나씩 1배속으로 끝까지 재생합니다.\n"
                 "학교 LMS가 동시 재생을 막아서 한 번에 한 영상만 봅니다. "
                 "브라우저 창은 최소화되고 소리는 꺼집니다.\n"
-                "목록은 마지막 '자료 받기' 기준입니다. 다 본 뒤 '자료 받기'를 하면 출석이 반영됩니다."
+                "다 본 영상은 목록에서 바로 빠지고, 끝나면 그 과목의 출석 현황을 다시 받아 "
+                "출석이 인정됐는지 진행 기록에 알려 줍니다."
             ),
             ft.Row([self.start_button, self.stop_button]),
             self.summary_text,
@@ -94,7 +104,7 @@ class WatchView:
 
     def on_start(self, _: ft.Event) -> None:
         lectures = list(self.lectures)
-        login_method = load_settings().login_method
+        settings = load_settings()
         self.stop_requested.clear()
         self.running = True
         self.stop_button.visible = True
@@ -105,15 +115,24 @@ class WatchView:
             try:
                 watch(
                     lectures,
-                    login_method,
+                    settings.save_path(),
+                    settings.login_method,
                     should_stop=self.stop_requested.is_set,
                     on_progress=self.show_progress,
-                    on_watched=lambda lecture: self.watched.add(lecture.viewer_url),
+                    on_watched=self.on_watched,
                 )
+                # 출석 현황을 다시 받았으니, 이제 목록은 data.json대로 보여 준다.
+                # (본 영상이 아직 출석 X면 다시 목록에 나온다)
+                self.watched.clear()
             finally:
                 self.running = False
 
         self.run_job("강의 보기", job)
+
+    def on_watched(self, lecture: PendingLecture) -> None:
+        """영상 하나를 끝까지 봤을 때 (작업 스레드에서 불림): 목록에서 바로 뺀다."""
+        self.watched.add(lecture.viewer_url)
+        self.on_screen(self.refresh)
 
     def on_stop(self, _: ft.Event) -> None:
         """지금 영상을 멈추고 끝낸다. (몇 초 안에 브라우저가 닫힌다)"""

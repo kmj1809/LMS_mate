@@ -7,11 +7,13 @@
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
 from keyring.errors import KeyringError
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import BrowserContext, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 from lms_mate.config import STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
@@ -26,7 +28,7 @@ from lms_mate.lms.errors import (
 )
 from lms_mate.lms.fetcher import LmsFetcher, ProgressCallback
 from lms_mate.lms.watcher import LectureWatcher, ShouldStop, format_clock
-from lms_mate.saved_courses import PendingLecture
+from lms_mate.saved_courses import PendingLecture, list_unwatched_lectures
 from lms_mate.settings import LoginMethod
 
 
@@ -127,6 +129,7 @@ def _login_credentials(login_method: LoginMethod) -> Credentials | None:
 
 def watch(
     lectures: list[PendingLecture],
+    save_dir: Path,
     login_method: LoginMethod,
     should_stop: ShouldStop,
     on_progress: ProgressCallback | None = None,
@@ -136,7 +139,8 @@ def watch(
 
     - 학교 LMS가 같은 계정의 동시 재생을 막아서, 한 번에 한 영상만 재생한다.
     - should_stop()이 True가 되면(중지 버튼) 지금 영상을 멈추고 끝낸다.
-    - 끝까지 본 영상은 on_watched로 알린다. 출석 인정 여부는 '자료 받기'를 다시 해야 보인다.
+    - 끝까지 본 영상은 on_watched로 바로 알린다. (화면 목록에서 빼도록)
+    - 다 끝나면(중지해도) 본 영상이 있는 과목만 출석 현황을 다시 받아, 출석이 인정됐는지 알린다.
     """
     if not lectures:
         raise JobError("볼 영상이 없습니다. 먼저 '자료 받기'로 출석 현황을 받으세요.")
@@ -154,7 +158,7 @@ def watch(
             f"{format_clock(position)} / {format_clock(duration)}",
         )
 
-    watched = 0
+    watched: list[PendingLecture] = []
     with sync_playwright() as playwright:
         browser = launch_browser(playwright, WATCH_BROWSER_ARGS)
         context = open_context(
@@ -189,10 +193,13 @@ def watch(
                     finished = watcher.watch(should_stop, on_tick)
 
                 if finished:
-                    watched += 1
+                    watched.append(lecture)
                     print("  끝까지 재생했습니다.")
                     if on_watched is not None:
                         on_watched(lecture)
+
+            if watched:
+                _check_attendance(context, save_dir, watched)
         except MultiplePlaybackError:
             raise JobError(
                 "학교 LMS가 동시 재생을 감지해 재생을 멈췄습니다.\n"
@@ -206,10 +213,44 @@ def watch(
             browser.close()
 
     if should_stop():
-        print(f"\n중지했습니다. 끝까지 본 영상 {watched}개")
+        print(f"\n중지했습니다. 끝까지 본 영상 {len(watched)}개")
     else:
-        print(f"\n영상 {len(lectures)}개 중 {watched}개를 끝까지 재생했습니다.")
-    print("출석이 인정됐는지는 '자료 받기'를 다시 하면 출석현황에 반영됩니다.")
+        print(f"\n영상 {len(lectures)}개 중 {len(watched)}개를 끝까지 재생했습니다.")
+
+
+def _check_attendance(
+    context: BrowserContext, save_dir: Path, watched: list[PendingLecture]
+) -> None:
+    """본 영상이 있는 과목만 출석 현황을 다시 받고, 본 영상이 출석 인정됐는지 알린다."""
+    print("\n본 영상의 출석 현황을 다시 받습니다.")
+    fetcher = LmsFetcher(context, save_dir)
+    courses = {lecture.course_name: lecture for lecture in watched}
+    for course_name, lecture in courses.items():
+        if not lecture.course_id:
+            print(
+                f"  ! {course_name}: 과목 번호를 몰라 건너뜁니다. ('자료 받기'를 해 주세요)"
+            )
+            continue
+        print(f"[{course_name}]")
+        try:
+            fetcher.refresh_attendance(
+                lecture.course_id, save_dir / course_name, lecture.course_labels
+            )
+        except (PlaywrightError, SessionExpiredError) as error:
+            print(f"  ! 출석 현황을 받지 못했습니다: {error}")
+
+    still_open = {
+        lecture.viewer_url
+        for lecture in list_unwatched_lectures(save_dir, datetime.now())
+    }
+    not_counted = [lecture for lecture in watched if lecture.viewer_url in still_open]
+    print(f"출석 인정: 본 영상 {len(watched)}개 중 {len(watched) - len(not_counted)}개")
+    for lecture in not_counted:
+        print(f"  ! 아직 출석 X: {lecture.course_name} · {lecture.title}")
+    if not_counted:
+        print(
+            "  (학교 서버 반영이 늦을 수 있습니다. 잠시 뒤 '자료 받기'로 다시 확인해 보세요)"
+        )
 
 
 @contextmanager

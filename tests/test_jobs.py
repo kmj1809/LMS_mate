@@ -58,6 +58,6 @@ def test_friendly_errors_turns_errors_into_messages(
         raise error
 
 
-def test_watch_without_lectures_asks_to_fetch_first() -> None:
+def test_watch_without_lectures_asks_to_fetch_first(tmp_path: Path) -> None:
     with pytest.raises(JobError, match="자료 받기"):
-        jobs.watch([], login_method="auto", should_stop=lambda: False)
+        jobs.watch([], tmp_path, login_method="auto", should_stop=lambda: False)

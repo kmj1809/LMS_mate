@@ -248,3 +248,9 @@
 - 변경: scripts.COURSE_CARDS가 카드의 라벨(.course-label .label)도 읽음. fetcher가 과목별 라벨을 기억해 save_attendance에 넘김. parsing/attendance.py에 is_extracurricular(라벨 → 비교과 True/교과 False/모름 None) 추가, data.json에 course_labels·extracurricular, 출석현황.md에 '과목 종류' 줄 추가. collectors/attendance.read_progress_page가 비교과면 학습진도현황 표, 교과·모름이면 온라인출석부 표를 먼저 읽고, 그 표가 없으면 다른 표를 읽으며 라벨과 안 맞았다고 알림. 테스트 3개 추가
 - 확인: ruff format·check 통과, pytest 71개 통과. 실제로 64123(기초 학습법 특강)·63232(심화프로그래밍)만 자료 받기: data.json에 각각 ['eClass','비교과'] true / ['교과','학부'] false 저장, 출석은 O27·X14 / O2·X1·출석 대상 아님 7로 이전과 같게 읽히고 형식 불일치 알림 없음. 나머지 과목은 다시 받기 전까지 라벨이 비어 있음
 - 결정: 과목 종류 라벨로 읽을 표의 순서만 정하고, 맞는 표가 없으면 다른 표로 읽는다 (라벨 문구가 바뀌거나 예외 과목이 있어도 출석을 놓치지 않게)
+
+### 2026-11-24 09:25
+- 요청: 폴더 안에 올라온 자료(예: C프로그래밍)도 받기, 강의 보기에서 본 영상은 목록에서 바로 빼거나 끝나면 영상 관련 자료만 다시 받기
+- 변경: parsing/links.classify_link가 폴더(mod/folder/view.php)를 강의 자료로 분류 (폴더 페이지 안의 pluginfile 링크를 기존 save_material이 받음). parsing/materials.py에 prefer_pdf_urls 추가, collectors/materials.py가 폴더 안에 같은 이름의 PDF·PPT가 있으면 PDF만 받음. 강의 보기: saved_courses.PendingLecture에 course_id·course_labels 추가, LmsFetcher.refresh_attendance(과목 첫 화면 + 출석 페이지만 다시 받기) 추가, jobs.watch가 save_dir를 받고 다 끝나면(중지해도) 본 영상이 있는 과목만 출석 현황을 다시 받아 출석 인정 개수와 아직 X인 영상을 알림. gui/watch_view.py는 on_watched에서 바로 목록을 다시 그리고(widgets.OnScreen, app.on_screen 전달), 작업이 끝나면 watched를 비워 data.json대로 보여 줌. 테스트: 폴더 분류 1줄, prefer_pdf_urls 1개, watch_view 테스트를 on_watched로 바꾸고 과목 번호·라벨 확인 추가
+- 확인: ruff format·check 통과, pytest 72개 통과. 실제로 C프로그래밍(63208)만 자료 받기: 폴더 3개(14장, 15장 (1)·(2))에서 PDF 3개를 받고 같은 이름 PPTX는 건너뜀. 튜터링 오리엔테이션 영상(1:51, 출석 대상 아님)으로 jobs.watch 실행: 끝나자마자 on_watched 호출, 그 과목만 출석 현황을 다시 받아 data.json 갱신, '출석 인정: 본 영상 1개 중 1개' 출력. uv run lms-mate로 창이 15초 이상 오류 없이 뜨는 것 확인 (목록에서 바로 빠지는 화면은 직접 확인 못 함, 테스트로만 확인)
+- 결정: 강의 보기가 끝나면 전체 자료 받기 대신 본 영상이 있는 과목의 출석 현황만 다시 받는다 (빠르고, 출석 인정 여부를 바로 알 수 있어서)

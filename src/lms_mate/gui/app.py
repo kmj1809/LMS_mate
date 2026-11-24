@@ -36,7 +36,7 @@ class LmsMateApp:
             (
                 "강의 보기",
                 ft.Icons.SMART_DISPLAY,
-                WatchView(self.run_job, self.show_progress),
+                WatchView(self.run_job, self.show_progress, self.on_screen),
             ),
             ("설정", ft.Icons.SETTINGS, self.settings_view),
         ]

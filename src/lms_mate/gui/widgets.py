@@ -16,6 +16,10 @@ RunJob = Callable[[str, Callable[[], None]], None]
 # (app.py의 LmsMateApp.show_progress가 실제 구현)
 ShowProgress = Callable[[float, str], None]
 
+# 작업 스레드에서 화면을 바꿀 때 쓰는 함수 모양: on_screen(화면을 바꾸는 함수)
+# 바꾼 뒤 창에 바로 보이게 해 준다. (app.py의 LmsMateApp.on_screen이 실제 구현)
+OnScreen = Callable[[Callable[[], None]], None]
+
 
 def section_card(title: str, *rows: ft.Control) -> ft.Card:
     """제목이 붙은 카드 하나. 화면의 영역(로그인, 자료 받기 등)마다 같은 모양으로 쓴다."""

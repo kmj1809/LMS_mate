@@ -11,7 +11,7 @@ from lms_mate.gui.watch_view import WatchView
 from lms_mate.settings import Settings
 
 
-def test_refresh_lists_unwatched_and_hides_watched(
+def test_watched_lecture_leaves_list_right_away(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     now = datetime.now()
@@ -30,19 +30,33 @@ def test_refresh_lists_unwatched_and_hides_watched(
     course_dir = tmp_path / "심화프로그래밍_이은헌"
     course_dir.mkdir()
     (course_dir / "data.json").write_text(
-        json.dumps({"course_name": course_dir.name, "lectures": lectures}),
+        json.dumps(
+            {
+                "course_id": "63232",
+                "course_name": course_dir.name,
+                "course_labels": ["교과", "학부"],
+                "lectures": lectures,
+            }
+        ),
         encoding="utf-8",
     )
     monkeypatch.setattr(
         watch_view, "load_settings", lambda: Settings(save_dir=str(tmp_path))
     )
-    view = WatchView(run_job=lambda title, job: None, show_progress=lambda f, t: None)
+    view = WatchView(
+        run_job=lambda title, job: None,
+        show_progress=lambda f, t: None,
+        on_screen=lambda change: change(),
+    )
 
     view.refresh()
     assert [lecture.title for lecture in view.lectures] == ["첫 영상", "둘째 영상"]
     assert "볼 영상 2개" in view.summary_text.value
+    # 다 본 뒤 출석을 다시 받을 때 쓸 과목 번호·라벨도 같이 읽는다
+    assert view.lectures[0].course_id == "63232"
+    assert view.lectures[0].course_labels == ["교과", "학부"]
 
-    view.watched.add(lectures[0]["viewer_url"])
-    view.refresh()
+    # 영상 하나를 끝까지 보면(on_watched) 작업이 끝나기 전에 바로 목록에서 빠진다
+    view.on_watched(view.lectures[0])
     assert [lecture.title for lecture in view.lectures] == ["둘째 영상"]
     assert "이번에 끝까지 본 영상 1개" in view.summary_text.value

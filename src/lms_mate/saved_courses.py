@@ -6,7 +6,7 @@
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +44,9 @@ class PendingLecture:
     viewer_url: str  # 재생 창 주소 (mod/xncommons/viewer.php 또는 mod/vod/viewer.php)
     end: datetime  # 출석 인정 기간이 끝나는 때
     length_seconds: int | None  # 영상 길이(초). 모르면 None
+    # 다 본 뒤 출석을 다시 확인할 때 쓴다 (data.json의 course_id·course_labels)
+    course_id: str = ""
+    course_labels: list[str] = field(default_factory=list)
 
 
 def list_unwatched_lectures(save_dir: Path, now: datetime) -> list[PendingLecture]:
@@ -56,9 +59,13 @@ def list_unwatched_lectures(save_dir: Path, now: datetime) -> list[PendingLectur
     lectures: list[PendingLecture] = []
     for data_file, data in _read_data_files(save_dir):
         course_name = str(data.get("course_name") or data_file.parent.name)
+        course_id = str(data.get("course_id") or "")
+        labels = [str(label) for label in data.get("course_labels") or []]
         for item in data.get("lectures") or []:
             lecture = _pending_lecture(course_name, item, now)
             if lecture is not None:
+                lecture.course_id = course_id
+                lecture.course_labels = labels
                 lectures.append(lecture)
     return sorted(lectures, key=lambda lecture: (lecture.end, lecture.course_name))
 
