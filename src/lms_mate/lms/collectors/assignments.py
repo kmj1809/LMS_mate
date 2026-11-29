@@ -92,16 +92,16 @@ def fetch_and_save_assignments(
 
     # 마감이 얼마 남지 않은 미제출 과제 알림 출력
     unsubmitted = [
-        a for a in assignments
-        if not a.submitted and assignment_still_open(
+        a
+        for a in assignments
+        if not a.submitted
+        and assignment_still_open(
             datetime.fromisoformat(a.due_date) if a.due_date else None, now
         )
     ]
     # 마감 임박 순 정렬
     unsubmitted.sort(
-        key=lambda a: (
-            datetime.fromisoformat(a.due_date) if a.due_date else datetime.max
-        )
+        key=lambda a: datetime.fromisoformat(a.due_date) if a.due_date else datetime.max
     )
 
     print(f"  과제 현황: 총 {len(assignments)}개 (미제출 {len(unsubmitted)}개)")

@@ -10,7 +10,6 @@ import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from lms_mate.config import NOTICES_SCHEDULES_FILENAME
 from lms_mate.lms.collectors.assignments import ASSIGNMENTS_DATA_FILENAME
@@ -50,14 +49,16 @@ def generate_ics_calendar(
     now: datetime | None = None,
 ) -> int:
     """저장 폴더 내 모든 과목의 강의, 과제, 공지 일정을 모아 iCalendar(.ics) 파일을 생성한다.
-    
+
     생성된 일정 개수를 반환한다.
     """
     if now is None:
         now = datetime.now()
 
     events: list[str] = []
-    course_dirs = [p for p in save_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
+    course_dirs = [
+        p for p in save_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
+    ]
 
     # 사용자가 추가한 알림 시간 목록 (시간 단위)
     custom_hours = [
@@ -79,7 +80,9 @@ def generate_ics_calendar(
                     # 출석 필요 강의이거나 아직 미출석인 강의
                     attended = lec.get("attended")
                     end_dt = _parse_iso_or_none(lec.get("end"))
-                    start_dt = _parse_iso_or_none(lec.get("start")) or (end_dt - timedelta(hours=2) if end_dt else None)
+                    start_dt = _parse_iso_or_none(lec.get("start")) or (
+                        end_dt - timedelta(hours=2) if end_dt else None
+                    )
 
                     if end_dt and end_dt >= now and attended is False:
                         title = f"[강의 시청] {course_name} - {lec.get('title', '동영상 강의')}"
@@ -101,8 +104,8 @@ def generate_ics_calendar(
                             alarm_hours_before=custom_hours,
                         )
                         events.append(event_ics)
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
         # 2. 과제 마감 일정 수집
         assign_json_path = course_dir / ASSIGNMENTS_DATA_FILENAME
@@ -133,8 +136,8 @@ def generate_ics_calendar(
                             alarm_hours_before=custom_hours,
                         )
                         events.append(event_ics)
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
         # 3. 공지사항 일정 수집
         schedules_path = course_dir / NOTICES_SCHEDULES_FILENAME
@@ -143,7 +146,9 @@ def generate_ics_calendar(
                 schedules = json.loads(schedules_path.read_text(encoding="utf-8"))
                 for s in schedules:
                     start_dt = _parse_iso_or_none(s.get("start"))
-                    end_dt = _parse_iso_or_none(s.get("end")) or (start_dt + timedelta(hours=2) if start_dt else None)
+                    end_dt = _parse_iso_or_none(s.get("end")) or (
+                        start_dt + timedelta(hours=2) if start_dt else None
+                    )
                     if start_dt and start_dt >= now - timedelta(days=1):
                         title = f"[공지일정] {s.get('event_title', '일정')}"
                         desc = (
@@ -163,8 +168,8 @@ def generate_ics_calendar(
                             alarm_hours_before=[24, 2],
                         )
                         events.append(event_ics)
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
     ics_content = [
         "BEGIN:VCALENDAR",
@@ -214,13 +219,15 @@ def _create_event(
         for hours in alarm_hours_before:
             if hours <= 0:
                 continue
-            lines.extend([
-                "BEGIN:VALARM",
-                "ACTION:DISPLAY",
-                f"DESCRIPTION:{_escape_ics_text(summary)} 마감 알림",
-                f"TRIGGER:-PT{hours}H",
-                "END:VALARM",
-            ])
+            lines.extend(
+                [
+                    "BEGIN:VALARM",
+                    "ACTION:DISPLAY",
+                    f"DESCRIPTION:{_escape_ics_text(summary)} 마감 알림",
+                    f"TRIGGER:-PT{hours}H",
+                    "END:VALARM",
+                ]
+            )
 
     lines.append("END:VEVENT")
     return "\r\n".join(lines)

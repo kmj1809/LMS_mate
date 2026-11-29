@@ -10,7 +10,7 @@
 import json
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -63,7 +63,7 @@ def collect_pending_alerts(
     now: datetime | None = None,
 ) -> tuple[list[AlertItem], list[AlertItem], list[AlertItem]]:
     """모든 과목에서 마감 임박 동영상 강의, 미제출 과제, 공지 일정을 수집하여 반환한다.
-    
+
     모든 항목은 마감이 얼마 남지 않은 순서(우선순위 순)로 정렬된다.
     반환: (마감 임박 강의 리스트, 미제출 과제 리스트, 공지 일정 리스트)
     """
@@ -78,13 +78,20 @@ def collect_pending_alerts(
         return lecture_alerts, assignment_alerts, notice_alerts
 
     custom_max_hours = max(
-        [int(t.get("total_hours", 0)) for t in getattr(settings, "custom_alert_times", [])]
+        [
+            int(t.get("total_hours", 0))
+            for t in getattr(settings, "custom_alert_times", [])
+        ]
         or [72]
     )
     lecture_limit = timedelta(hours=max(settings.lecture_alert_hours, custom_max_hours))
-    assignment_limit = timedelta(hours=max(settings.assignment_alert_hours, custom_max_hours))
+    assignment_limit = timedelta(
+        hours=max(settings.assignment_alert_hours, custom_max_hours)
+    )
 
-    course_dirs = [p for p in save_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
+    course_dirs = [
+        p for p in save_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
+    ]
 
     for course_dir in course_dirs:
         course_name = course_dir.name
@@ -116,8 +123,8 @@ def collect_pending_alerts(
                                     priority=int(rem.total_seconds()),
                                 )
                             )
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
         # 2. 과제 (assignments.json)
         assign_file = course_dir / ASSIGNMENTS_DATA_FILENAME
@@ -145,8 +152,8 @@ def collect_pending_alerts(
                                     priority=int(rem.total_seconds()),
                                 )
                             )
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
         # 3. 공지사항 일정 (공지일정.json)
         sched_file = course_dir / NOTICES_SCHEDULES_FILENAME
@@ -167,14 +174,18 @@ def collect_pending_alerts(
                                     deadline=start_dt,
                                     deadline_str=start_dt.strftime("%m-%d %H:%M"),
                                     time_remaining=rem,
-                                    time_remaining_str=format_remaining_time(rem) if rem >= timedelta(0) else "진행 중/종료",
+                                    time_remaining_str=format_remaining_time(rem)
+                                    if rem >= timedelta(0)
+                                    else "진행 중/종료",
                                     url=s.get("notice_url", ""),
                                     details=f"키워드: {s.get('keyword', '')} | 요약: {s.get('snippet', '')}",
-                                    priority=int(rem.total_seconds()) if rem >= timedelta(0) else 0,
+                                    priority=int(rem.total_seconds())
+                                    if rem >= timedelta(0)
+                                    else 0,
                                 )
                             )
-            except Exception:
-                pass
+            except OSError, ValueError, TypeError, KeyError:
+                continue
 
     # 1-1 & 2: 마감이 얼마 남지 않은 순서대로 우선순위 정렬 (오름차순)
     lecture_alerts.sort(key=lambda x: x.priority)
@@ -199,7 +210,7 @@ def should_send_phone_alert(item_type: str, interval_hours: int, now: datetime) 
             return True
         last_dt = datetime.fromisoformat(last_str)
         return (now - last_dt) >= timedelta(hours=interval_hours)
-    except Exception:
+    except OSError, ValueError, TypeError:
         return True
 
 
@@ -210,7 +221,7 @@ def record_phone_alert_sent(item_type: str, now: datetime) -> None:
     if ALERT_STATE_FILE.exists():
         try:
             state = json.loads(ALERT_STATE_FILE.read_text(encoding="utf-8"))
-        except Exception:
+        except OSError, ValueError:
             state = {}
 
     state[f"last_{item_type}_alert"] = now.isoformat()
@@ -219,7 +230,7 @@ def record_phone_alert_sent(item_type: str, now: datetime) -> None:
 
 def send_phone_push(topic: str, title: str, message: str, click_url: str = "") -> bool:
     """ntfy.sh를 통해 스마트폰 푸시 알림을 즉시 전송한다.
-    
+
     회원가입 없이 스마트폰 ntfy 앱에서 topic만 추가하면 즉시 팝업 알림이 울립니다.
     """
     if not topic or not topic.strip():
@@ -240,7 +251,7 @@ def send_phone_push(topic: str, title: str, message: str, click_url: str = "") -
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return resp.status in (200, 201)
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except urllib.error.URLError, TimeoutError, OSError:
         return False
 
 
@@ -251,7 +262,7 @@ def dispatch_phone_notifications(
     now: datetime | None = None,
 ) -> tuple[int, str]:
     """사용자 설정 시간 공백 및 조건을 확인하여 스마트폰으로 마감 임박 알림을 발송한다.
-    
+
     반환: (발송된 알림 개수, 결과 메시지)
     """
     if now is None:
@@ -264,11 +275,14 @@ def dispatch_phone_notifications(
     if not topic:
         return 0, "핸드폰 알림 수신 토픽이 설정되지 않았습니다. (설정 탭에서 지정)"
 
-    lectures, assignments, notices = collect_pending_alerts(save_dir, settings, now)
+    lectures, assignments, _ = collect_pending_alerts(save_dir, settings, now)
     sent_count = 0
 
     # 1. 미시청 강의 알림 (시간 공백 체크)
-    if lectures and (force or should_send_phone_alert("lecture", settings.lecture_interval_hours, now)):
+    if lectures and (
+        force
+        or should_send_phone_alert("lecture", settings.lecture_interval_hours, now)
+    ):
         top = lectures[0]
         count = len(lectures)
         title = f"📢 [LMS] 미시청 강의 {count}개 마감 임박!"
@@ -285,7 +299,12 @@ def dispatch_phone_notifications(
             sent_count += 1
 
     # 2. 미제출 과제 알림 (시간 공백 체크)
-    if assignments and (force or should_send_phone_alert("assignment", settings.assignment_interval_hours, now)):
+    if assignments and (
+        force
+        or should_send_phone_alert(
+            "assignment", settings.assignment_interval_hours, now
+        )
+    ):
         top = assignments[0]
         count = len(assignments)
         title = f"⚠️ [LMS] 미제출 과제 {count}개 마감 임박!"
@@ -303,6 +322,9 @@ def dispatch_phone_notifications(
             sent_count += 1
 
     if sent_count > 0:
-        return sent_count, f"핸드폰으로 알림 {sent_count}건을 성공적으로 전송했습니다. (토픽: {topic})"
+        return (
+            sent_count,
+            f"핸드폰으로 알림 {sent_count}건을 성공적으로 전송했습니다. (토픽: {topic})",
+        )
     else:
         return 0, "현재 조건에 맞는 새 알림이 없거나 시간 공백(간격) 대기 중입니다."

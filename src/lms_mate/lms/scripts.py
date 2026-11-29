@@ -179,8 +179,6 @@ LECTURE_PROGRESS = r"""
   return rows;
 }
 """
-<<<<<<< HEAD
-=======
 
 # 과목 첫 화면의 과제 목록 (#region-main li.activity.modtype_assign)
 # [{section: '4주차', title: '과제 1', url: '.../mod/assign/view.php?id=...', info: '마감: 11월 15일'}]
@@ -233,7 +231,7 @@ COURSE_ASSIGNMENTS_INDEX = r"""
     const link = nameCell ? nameCell.querySelector('a') : null;
     const title = link ? link.textContent.trim() : (nameCell ? nameCell.textContent.trim() : '');
     const url = link ? link.href : '';
-    
+
     // 마감일 열과 제출상태 열 찾기
     let dueDate = '';
     let status = '';
@@ -285,5 +283,3 @@ ASSIGNMENT_DETAIL = r"""
   return result;
 }
 """
-
->>>>>>> b1bdca7 (first_try)

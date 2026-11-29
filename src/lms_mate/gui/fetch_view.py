@@ -2,7 +2,6 @@
 
 import flet as ft
 
-<<<<<<< HEAD
 from lms_mate.gui.widgets import (
     RunJob,
     ShowProgress,
@@ -10,25 +9,17 @@ from lms_mate.gui.widgets import (
     section_card,
     small_text,
 )
-=======
-from lms_mate.gui.widgets import RunJob, open_folder, section_card, small_text
->>>>>>> b1bdca7 (first_try)
 from lms_mate.jobs import JobError, fetch, parse_course_ids
 from lms_mate.saved_courses import list_saved_courses
 from lms_mate.settings import load_settings
 
 
 class FetchView:
-<<<<<<< HEAD
     def __init__(
         self, run_job: RunJob, show_progress: ShowProgress, log_view: ft.ListView
     ) -> None:
         self.run_job = run_job
         self.show_progress = show_progress
-=======
-    def __init__(self, run_job: RunJob) -> None:
-        self.run_job = run_job
->>>>>>> b1bdca7 (first_try)
 
         self.save_dir_text = ft.Text(selectable=True)
         # 이미 받아 둔 과목 체크박스 (refresh()가 저장 폴더를 읽어 채운다)
@@ -52,11 +43,7 @@ class FetchView:
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
         self.action_buttons: list[ft.Control] = [self.fetch_button]
 
-<<<<<<< HEAD
         fetch_card = section_card(
-=======
-        self.content = section_card(
->>>>>>> b1bdca7 (first_try)
             "자료 받기",
             small_text(
                 "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다.\n"
@@ -71,7 +58,6 @@ class FetchView:
             self.save_dir_text,
             small_text("저장 위치는 설정 탭에서 바꿀 수 있습니다."),
         )
-<<<<<<< HEAD
         # 진행 기록 (내용은 app.py가 모든 작업의 출력으로 채운다). 남은 높이를 채운다.
         log_box = ft.Container(
             log_view,
@@ -88,8 +74,6 @@ class FetchView:
             ],
             expand=True,
         )
-=======
->>>>>>> b1bdca7 (first_try)
 
     def refresh(self) -> None:
         """저장 위치와 받아 둔 과목 목록을 보여 준다. (탭을 열 때·작업이 끝날 때 app.py가 부름)
@@ -130,14 +114,10 @@ class FetchView:
         settings = load_settings()
         save_dir = settings.save_path()
         login_method = settings.login_method
-<<<<<<< HEAD
         self.run_job(
             "자료 받기",
             lambda: fetch(course_ids, save_dir, login_method, self.show_progress),
         )
-=======
-        self.run_job("자료 받기", lambda: fetch(course_ids, save_dir, login_method))
->>>>>>> b1bdca7 (first_try)
 
     def on_open_folder(self, _: ft.Event) -> None:
         open_folder(load_settings().save_path())
