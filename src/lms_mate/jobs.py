@@ -118,21 +118,21 @@ def fetch(
     if settings.auto_calendar_export:
         cal_file = save_dir / CALENDAR_FILENAME
         cal_count = generate_ics_calendar(save_dir, cal_file, settings)
-        print(f"\n📅 캘린더 생성 완료 ({cal_count}개 일정): {cal_file}")
+        print(f"\n캘린더 생성 완료 ({cal_count}개 일정): {cal_file}")
 
     # 마감 임박 강의 및 미제출 과제 점검
     lectures, assignments, _ = collect_pending_alerts(save_dir, settings)
     if lectures or assignments:
         print("\n" + "=" * 50)
-        print("🔔 [마감 임박 긴급 알림]")
+        print("[마감 임박 알림]")
         for lec in lectures[:5]:
             print(
-                f"  - 🎬 강의: {lec.title} ({lec.course_name}) -> "
+                f"  - 강의: {lec.title} ({lec.course_name}) -> "
                 f"{lec.deadline_str} 마감 ({lec.time_remaining_str})"
             )
         for assign in assignments[:5]:
             print(
-                f"  - ⚠️ 과제: {assign.title} ({assign.course_name}) -> "
+                f"  - 과제: {assign.title} ({assign.course_name}) -> "
                 f"{assign.deadline_str} 마감 ({assign.time_remaining_str})"
             )
         print("=" * 50)
@@ -140,7 +140,7 @@ def fetch(
     # 핸드폰 알림 전송 (시간 공백 확인 후 발송)
     if settings.enable_phone_alert and settings.phone_alert_topic:
         _, msg = dispatch_phone_notifications(save_dir, settings)
-        print(f"📱 핸드폰 알림: {msg}")
+        print(f"핸드폰 알림: {msg}")
 
     print(f"\n완료: {save_dir}")
 
@@ -380,7 +380,7 @@ def recheck_alerts(
         print(f"\n목록에서 빠진 항목 {len(done)}개 (제출·출석 확인됨)")
         for item in done:
             kind = "과제" if item.item_type == "assignment" else "강의"
-            print(f"  ✔ {kind}: [{item.course_name}] {item.title}")
+            print(f"  - {kind}: [{item.course_name}] {item.title}")
     elif course_names:
         print(
             "\n바뀐 항목이 없습니다. (학교 서버 반영이 늦을 수 있으니 잠시 뒤 다시 눌러 보세요)"

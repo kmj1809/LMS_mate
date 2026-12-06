@@ -54,7 +54,7 @@ def format_remaining_time(td: timedelta) -> str:
     elif hours > 0:
         return f"{hours}시간 {minutes}분 남음 (마감 임박!)"
     else:
-        return f"{minutes}분 남음 (⚠️ 즉시 필요!)"
+        return f"{minutes}분 남음 (즉시 필요!)"
 
 
 def collect_pending_alerts(

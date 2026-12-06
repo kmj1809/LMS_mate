@@ -184,7 +184,7 @@ class LmsMateApp:
 
         def work() -> None:
             writer = LineWriter(self.log)
-            result = f"✔ {title} 끝"
+            result = f"{title} 끝"
             try:
                 with redirect_stdout(writer), friendly_errors():
                     job()

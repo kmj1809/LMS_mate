@@ -94,7 +94,7 @@ class AlertsView:
                     ft.Column(
                         [
                             section_card(
-                                "🎬 마감 임박 동영상 강의 (우선순위 순)",
+                                "마감 임박 동영상 강의 (우선순위 순)",
                                 ft.Text(
                                     "아직 시청하지 않은 강의 중 마감이 얼마 남지 않은 강의입니다.",
                                     size=12,
@@ -103,7 +103,7 @@ class AlertsView:
                                 self.lectures_col,
                             ),
                             section_card(
-                                "⚠️ 미제출 과제 (마감 임박 순)",
+                                "미제출 과제 (마감 임박 순)",
                                 ft.Text(
                                     "제출되지 않은 상태에서 마감 시간이 다가오는 과제입니다.",
                                     size=12,
@@ -112,7 +112,7 @@ class AlertsView:
                                 self.assignments_col,
                             ),
                             section_card(
-                                "📅 공지사항 감지 일정 (캘린더 연동)",
+                                "공지사항 감지 일정 (캘린더 연동)",
                                 ft.Text(
                                     "공지사항에서 감지된 시험, 퀴즈, 휴강 등의 일정입니다.",
                                     size=12,
@@ -147,7 +147,7 @@ class AlertsView:
         if not lectures:
             self.lectures_col.controls.append(
                 ft.Text(
-                    "현재 마감 임박한 미시청 강의가 없습니다. 🎉",
+                    "현재 마감 임박한 미시청 강의가 없습니다.",
                     size=13,
                     color=ft.Colors.OUTLINE,
                 )
@@ -163,7 +163,7 @@ class AlertsView:
         if not assignments:
             self.assignments_col.controls.append(
                 ft.Text(
-                    "현재 마감 임박한 미제출 과제가 없습니다. 🎉",
+                    "현재 마감 임박한 미제출 과제가 없습니다.",
                     size=13,
                     color=ft.Colors.OUTLINE,
                 )
@@ -271,7 +271,7 @@ class AlertsView:
         settings = load_settings()
         if not settings.phone_alert_topic:
             self._set_status(
-                "⚠️ 설정 탭에서 '핸드폰 알림 토픽'을 먼저 입력해 주세요.",
+                "설정 탭에서 '핸드폰 알림 토픽'을 먼저 입력해 주세요.",
                 ft.Colors.ERROR,
             )
             return
@@ -283,7 +283,7 @@ class AlertsView:
             )
             print(msg)
             self._set_status(
-                f"📱 {msg}",
+                msg,
                 ft.Colors.PRIMARY if count > 0 else ft.Colors.OUTLINE,
             )
 
@@ -305,7 +305,7 @@ class AlertsView:
                 subprocess.run(["open", str(cal_path)], check=False)
             else:
                 subprocess.run(["xdg-open", str(cal_path)], check=False)
-            self.status_text.value = f"📅 캘린더 파일을 열었습니다: {cal_path.name}"
+            self.status_text.value = f"캘린더 파일을 열었습니다: {cal_path.name}"
         except OSError as e:
             self.status_text.value = f"캘린더 파일 열기 실패: {e}"
         self.status_text.visible = True
