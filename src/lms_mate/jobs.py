@@ -214,9 +214,11 @@ def watch(
             for index, lecture in enumerate(lectures):
                 if should_stop():
                     break
+                deadline = "출석 기간 지남" if lecture.expired else "마감"
                 print(
                     f"\n[{index + 1}/{len(lectures)}] {lecture.course_name} · "
-                    f"{lecture.week} {lecture.title} (마감 {lecture.end:%m-%d %H:%M})"
+                    f"{lecture.week} {lecture.title} "
+                    f"({deadline} {lecture.end:%m-%d %H:%M})"
                 )
 
                 # 재생 위치가 바뀔 때마다 진행 막대를 채운다. (report의 앞 두 칸을 이 영상으로 고정)
@@ -263,10 +265,24 @@ def watch(
 def _check_attendance(
     context: BrowserContext, save_dir: Path, watched: list[PendingLecture]
 ) -> None:
-    """본 영상이 있는 과목만 출석 현황을 다시 받고, 본 영상이 출석 인정됐는지 알린다."""
+    """본 영상의 출석 인정 여부를 알린다.
+
+    기간 안 영상이 있는 과목만 출석 현황을 다시 받는다. 기간이 지난 영상은 봐도 출석에
+    반영되지 않으므로 출석을 확인하지 않고 몇 개를 봤는지만 알린다.
+    """
+    in_period = [lecture for lecture in watched if not lecture.expired]
+    expired_count = len(watched) - len(in_period)
+    if expired_count:
+        print(
+            f"\n출석 인정 기간이 지난 영상 {expired_count}개를 봤습니다. "
+            "(기간이 지나 출석에는 반영되지 않습니다)"
+        )
+    if not in_period:
+        return
+
     print("\n본 영상의 출석 현황을 다시 받습니다.")
     fetcher = LmsFetcher(context, save_dir)
-    courses = {lecture.course_name: lecture for lecture in watched}
+    courses = {lecture.course_name: lecture for lecture in in_period}
     for course_name, lecture in courses.items():
         if not lecture.course_id:
             print(
@@ -285,8 +301,11 @@ def _check_attendance(
         lecture.viewer_url
         for lecture in list_unwatched_lectures(save_dir, datetime.now())
     }
-    not_counted = [lecture for lecture in watched if lecture.viewer_url in still_open]
-    print(f"출석 인정: 본 영상 {len(watched)}개 중 {len(watched) - len(not_counted)}개")
+    not_counted = [lecture for lecture in in_period if lecture.viewer_url in still_open]
+    print(
+        f"출석 인정: 기간 안 영상 {len(in_period)}개 중 "
+        f"{len(in_period) - len(not_counted)}개"
+    )
     for lecture in not_counted:
         print(f"  ! 아직 출석 X: {lecture.course_name} · {lecture.title}")
     if not_counted:

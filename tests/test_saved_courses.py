@@ -119,3 +119,38 @@ def test_unwatched_lectures_sorted_by_deadline(tmp_path: Path) -> None:
     found = list_unwatched_lectures(tmp_path, NOW)
 
     assert [item.title for item in found] == ["빠른 마감", "늦은 마감"]
+
+
+def test_expired_lectures_come_last_only_when_asked(tmp_path: Path) -> None:
+    write_data(
+        tmp_path,
+        "A",
+        {
+            "course_name": "A",
+            "lectures": [
+                lecture(title="기간 지남 (늦게 끝남)", end="2026-09-24T23:59:59"),
+                lecture(title="기간 지남 (먼저 끝남)", end="2026-09-20T23:59:59"),
+                lecture(title="기간 안 (늦은 마감)"),
+                lecture(title="기간 안 (빠른 마감)", end="2026-09-26T00:00:00"),
+                lecture(
+                    title="지났지만 출석함", end="2026-09-20T23:59:59", attended=True
+                ),
+            ],
+        },
+    )
+
+    default = list_unwatched_lectures(tmp_path, NOW)
+    found = list_unwatched_lectures(tmp_path, NOW, include_expired=True)
+
+    assert [item.title for item in default] == [
+        "기간 안 (빠른 마감)",
+        "기간 안 (늦은 마감)",
+    ]
+    # 기간이 지난 영상은 마감과 상관없이 항상 기간 안 영상보다 뒤에 온다.
+    assert [item.title for item in found] == [
+        "기간 안 (빠른 마감)",
+        "기간 안 (늦은 마감)",
+        "기간 지남 (먼저 끝남)",
+        "기간 지남 (늦게 끝남)",
+    ]
+    assert [item.expired for item in found] == [False, False, True, True]

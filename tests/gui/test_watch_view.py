@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import flet as ft
 import pytest
 
 from lms_mate.gui import watch_view
@@ -80,3 +81,85 @@ def test_no_lectures_message_is_inside_list_box(
     [message] = view.lecture_list.controls
     assert "지금 볼 영상이 없습니다" in message.value
     assert view.count_text.value == "0개 남음"
+
+
+def make_view_with(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lectures: list[dict]
+) -> WatchView:
+    """data.json 하나를 만들고 그 저장 폴더를 읽는 WatchView를 돌려준다."""
+    course_dir = tmp_path / "예시과목_홍길동"
+    course_dir.mkdir()
+    (course_dir / "data.json").write_text(
+        json.dumps({"course_id": "1", "lectures": lectures}), encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        watch_view, "load_settings", lambda: Settings(save_dir=str(tmp_path))
+    )
+    started: list[str] = []
+    view = WatchView(
+        run_job=lambda title, job: started.append(title),
+        show_progress=lambda f, t: None,
+        on_screen=lambda change: change(),
+    )
+    view.started = started  # type: ignore[attr-defined]
+    return view
+
+
+def lecture_item(title: str, end: datetime) -> dict:
+    return {
+        "week": "4주차",
+        "title": title,
+        "viewer_url": f"https://lms.example/viewer.php?t={title}",
+        "attended": False,
+        "start": (end - timedelta(days=7)).isoformat(),
+        "end": end.isoformat(),
+        "length_seconds": 60,
+    }
+
+
+def test_expired_lectures_are_grey_last_and_watched_only_when_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime.now()
+    view = make_view_with(
+        tmp_path,
+        monkeypatch,
+        [
+            lecture_item("지난 영상", now - timedelta(days=3)),
+            lecture_item("볼 영상", now + timedelta(days=2)),
+        ],
+    )
+
+    view.refresh()
+
+    assert [lecture.title for lecture in view.lectures] == ["볼 영상", "지난 영상"]
+    expired_row = view.lecture_list.controls[-1]
+    assert expired_row.controls[0].color == ft.Colors.OUTLINE  # 회색 글씨
+    assert "출석 기간 지남" in expired_row.controls[1].value
+    assert "출석 기간 지난 영상 1개" in view.count_text.value
+
+    # 체크하지 않으면 기간 안 영상만, 체크하면 기간이 지난 영상도 뒤에 이어서 본다.
+    assert [lecture.title for lecture in view.lectures_to_watch()] == ["볼 영상"]
+    view.include_expired_check.value = True
+    assert [lecture.title for lecture in view.lectures_to_watch()] == [
+        "볼 영상",
+        "지난 영상",
+    ]
+
+
+def test_only_expired_and_not_checked_does_not_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view = make_view_with(
+        tmp_path,
+        monkeypatch,
+        [lecture_item("지난 영상", datetime.now() - timedelta(days=3))],
+    )
+    view.refresh()
+
+    view.on_start(None)  # type: ignore[arg-type]
+
+    assert view.started == []  # type: ignore[attr-defined]
+    assert view.message.visible
+    assert "모든 영상 시청" in view.message.value
+    assert view.lecture_list.controls[0].value == "지금 출석 기간 안인 영상이 없습니다."

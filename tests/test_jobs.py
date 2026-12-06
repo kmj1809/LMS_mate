@@ -1,5 +1,6 @@
 """jobs.py에서 브라우저 없이 확인할 수 있는 부분 테스트."""
 
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ from keyring.errors import KeyringError
 from lms_mate import jobs
 from lms_mate.jobs import JobError, fetch, friendly_errors, parse_course_ids
 from lms_mate.lms.errors import BrowserNotInstalledError, LoginFailedError
+from lms_mate.saved_courses import PendingLecture
 from lms_mate.settings import Settings
 
 
@@ -106,3 +108,24 @@ def test_saved_lms_course_name_keeps_name_from_fetch(tmp_path: Path) -> None:
 
     assert jobs._saved_lms_course_name(course_dir) == "C프로그래밍 (DD801_1141)"
     assert no_file_name == "C프로그래밍_홍길동"
+
+
+def test_only_expired_watched_skips_attendance_check(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    expired = PendingLecture(
+        course_name="예시과목",
+        week="4주차",
+        title="지난 영상",
+        viewer_url="https://lms.example/viewer.php?i=1",
+        end=datetime(2026, 9, 28, 23, 59, 59),
+        length_seconds=60,
+        expired=True,
+    )
+
+    # 기간이 지난 영상만 봤으면 브라우저(context)를 쓰지 않고 안내만 한다.
+    jobs._check_attendance(None, tmp_path, [expired])  # type: ignore[arg-type]
+
+    out = capsys.readouterr().out
+    assert "출석 인정 기간이 지난 영상 1개" in out
+    assert "출석 현황을 다시 받습니다" not in out
