@@ -34,6 +34,7 @@ def test_classify_link() -> None:
     assert classify_link(f"{LMS}/mod/ubboard/view.php?id=2001") == LinkKind.BOARD
     assert classify_link(f"{LMS}/mod/ubfile/view.php?id=4001") == LinkKind.MATERIAL
     assert classify_link(f"{LMS}/mod/resource/view.php?id=4002") == LinkKind.MATERIAL
+    assert classify_link(f"{LMS}/mod/folder/view.php?id=4004") == LinkKind.MATERIAL
     assert classify_link(ATTACHMENT_URL) == LinkKind.FILE
     assert classify_link(f"{LMS}/mod/vod/view.php?id=4003") is None
 

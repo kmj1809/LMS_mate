@@ -260,8 +260,71 @@
 - 확인: ruff format·check 통과, pytest 71개 통과. 실제로 64123(기초 학습법 특강)·63232(심화프로그래밍)만 자료 받기: data.json에 각각 ['eClass','비교과'] true / ['교과','학부'] false 저장, 출석은 O27·X14 / O2·X1·출석 대상 아님 7로 이전과 같게 읽히고 형식 불일치 알림 없음. 나머지 과목은 다시 받기 전까지 라벨이 비어 있음
 - 결정: 과목 종류 라벨로 읽을 표의 순서만 정하고, 맞는 표가 없으면 다른 표로 읽는다 (라벨 문구가 바뀌거나 예외 과목이 있어도 출석을 놓치지 않게)
 
+### 2026-11-24 09:25
+- 요청: 폴더 안에 올라온 자료(예: C프로그래밍)도 받기, 강의 보기에서 본 영상은 목록에서 바로 빼거나 끝나면 영상 관련 자료만 다시 받기
+- 변경: parsing/links.classify_link가 폴더(mod/folder/view.php)를 강의 자료로 분류 (폴더 페이지 안의 pluginfile 링크를 기존 save_material이 받음). parsing/materials.py에 prefer_pdf_urls 추가, collectors/materials.py가 폴더 안에 같은 이름의 PDF·PPT가 있으면 PDF만 받음. 강의 보기: saved_courses.PendingLecture에 course_id·course_labels 추가, LmsFetcher.refresh_attendance(과목 첫 화면 + 출석 페이지만 다시 받기) 추가, jobs.watch가 save_dir를 받고 다 끝나면(중지해도) 본 영상이 있는 과목만 출석 현황을 다시 받아 출석 인정 개수와 아직 X인 영상을 알림. gui/watch_view.py는 on_watched에서 바로 목록을 다시 그리고(widgets.OnScreen, app.on_screen 전달), 작업이 끝나면 watched를 비워 data.json대로 보여 줌. 테스트: 폴더 분류 1줄, prefer_pdf_urls 1개, watch_view 테스트를 on_watched로 바꾸고 과목 번호·라벨 확인 추가
+- 확인: ruff format·check 통과, pytest 72개 통과. 실제로 C프로그래밍(63208)만 자료 받기: 폴더 3개(14장, 15장 (1)·(2))에서 PDF 3개를 받고 같은 이름 PPTX는 건너뜀. 튜터링 오리엔테이션 영상(1:51, 출석 대상 아님)으로 jobs.watch 실행: 끝나자마자 on_watched 호출, 그 과목만 출석 현황을 다시 받아 data.json 갱신, '출석 인정: 본 영상 1개 중 1개' 출력. uv run lms-mate로 창이 15초 이상 오류 없이 뜨는 것 확인 (목록에서 바로 빠지는 화면은 직접 확인 못 함, 테스트로만 확인)
+- 결정: 강의 보기가 끝나면 전체 자료 받기 대신 본 영상이 있는 과목의 출석 현황만 다시 받는다 (빠르고, 출석 인정 여부를 바로 알 수 있어서)
 
 ### 2026-11-29 14:46
 - 요청: 프로그램이 실행되지 않는 문제 해결(기존 모든 기능 유지) 및 GitHub 업로드용 브랜치 정리·푸시
 - 변경: origin/main 기준 fix/merge-conflicts 브랜치 생성 및 `uv version --bump patch`(0.10.0 → 0.10.1). uv.lock, config.py, settings.py, jobs.py, gui/{__init__,app,fetch_view,settings_view,widgets}.py, lms/{scripts,fetcher,collectors/notices}.py, README.md, plan.md, AI_LOG.md에 남아 있던 Git 병합 충돌 마커 해소 및 양쪽 기능(자료 받기+진행 막대+과목 선택, 강의 보기, 알림·캘린더, 과제/공지일정 수집, 설정 탭 알림·핸드폰 푸시 설정) 통합. gui/alerts_view.py의 Flet 1.1 API·action_buttons·run_job 인자·section_card 호출 오류와 gui/settings_view.py의 누락된 Settings 임포트 수정. alerts.py, calendar_export.py, gui/alerts_view.py, gui/settings_view.py의 ruff 린트 오류 정리. plan.md 기능 체크박스 갱신
 - 확인: uv run ruff format --check src tests 통과(52개), uv run ruff check src tests 통과, uv run pytest 71개 통과. uv run lms-mate로 GUI가 오류 없이 6초 이상 실행 유지되는 것과 4개 탭(자료 받기·강의 보기·알림·캘린더·설정) 빌드·전환 정상 동작 확인 (실제 LMS 로그인 및 Playwright 크롤링은 계정 미입력으로 미실행)
+
+### 2026-12-07 05:59
+- 요청: main(0.10.1, 병합 충돌 해결본)을 feat/folder-and-watch-refresh(0.11.0)에 병합하고 0.12.0으로 커밋
+- 변경: feat/folder-and-watch-refresh에서 origin/main 병합. 충돌 4개 해결: AI_LOG.md(양쪽 기록을 날짜순으로 모두 남김), jobs.py import(list_unwatched_lectures와 load_settings 둘 다), pyproject.toml·uv.lock 버전(0.11.0으로 맞춘 뒤 uv version --bump minor로 0.12.0). app.py(강의 보기 on_screen 전달 + 알림·캘린더 탭), fetcher.py(refresh_attendance + 과제 현황 단계), plan.md는 자동 병합. 병합 전에 main 새 코드가 0.11.0에서 바뀐 jobs.watch(save_dir 인자)·PendingLecture 필드를 쓰지 않는 것 확인
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). uv run lms-mate로 창이 15초 동안 오류 없이 뜨는 것 확인 (탭 전환·실제 LMS 동작은 직접 확인 못 함)
+
+### 2026-12-07 06:09
+- 요청: 알림·캘린더 탭이 회색으로 아무것도 안 보이는 문제 고치고 0.12.1로 커밋
+- 변경: gui/alerts_view.py 머리글 Row(wrap=True)에서 ft.Container(expand=True) 한 줄 삭제. 줄바꿈 Row 안의 expand 칸은 Flutter가 배치하지 못해 탭 전체가 회색 박스로 그려졌음 (alignment=SPACE_BETWEEN이 이미 버튼을 벌려 줘서 빈 칸이 필요 없음). uv version --bump patch로 0.12.0 → 0.12.1
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). scratchpad 예제로 wrap Row + expand 칸이면 회색, 빼면 정상인 것을 창 캡처로 비교. 실제 앱을 알림·캘린더 탭으로 띄워 캡처: 머리글 버튼과 강의·과제·공지 카드가 정상으로 보임 (핸드폰 알림 보내기·캘린더 열기 버튼은 눌러 보지 않음)
+
+### 2026-12-07 06:12
+- 요청: 강의 보기 탭에서 볼 영상이 없을 때 '볼 영상' 아래 상자가 어색함, 상자 기본 크기를 양옆으로 늘리기
+- 변경: gui/watch_view.py의 탭 전체 Column에 horizontal_alignment=STRETCH 추가. 목록 상자가 내용 너비로 줄어 영상이 없을 때 좁은 세로 막대처럼 보이던 것을 양옆 꽉 차게 바꿈 (위 강의 보기 카드도 같은 너비로 맞춰짐)
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). 실제 앱을 강의 보기 탭으로 띄워 고치기 전·후 캡처 비교 (볼 영상 0개 상태만 확인, 목록이 있을 때 화면은 직접 확인 못 함)
+
+### 2026-12-07 06:14
+- 요청: 창 아래 진행 막대 길이가 위 상자들과 안 맞으니 늘리고, 강의 보기 상자 너비 수정과 함께 커밋
+- 변경: gui/app.py에서 퍼센트 글자(폭 40)를 막대 옆에서 빼고 아래 글줄(지금 하는 일) 오른쪽 끝으로 옮김. 막대는 혼자 한 줄을 차지해 위 상자들과 같은 너비가 됨. progress_text에 expand=True, progress_percent의 고정 폭 제거. uv version --bump patch로 0.12.1 → 0.12.2 (바로 위 강의 보기 상자 너비 수정과 한 커밋)
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). 실제 앱을 강의 보기 탭으로 띄워 대기 중 상태와 진행 42% 상태를 캡처: 두 경우 모두 막대 오른쪽 끝이 목록 상자와 맞고, 42%는 아래 글줄 오른쪽 끝에 보임
+
+### 2026-12-07 06:17
+- 요청: 알림·캘린더 탭을 자료 받기·강의 보기 탭처럼 맨 위 회색 카드 + 설명문으로 바꾸고 버튼은 그 아래로
+- 변경: gui/alerts_view.py: 제목 줄(제목 + 버튼 3개)과 구분선을 없애고 맨 위에 section_card('알림·캘린더')를 둠. 카드 안에 설명 두 줄(small_text), 그 아래 버튼 줄(핸드폰으로 알림 보내기·캘린더(.ics) 파일 열기·새로고침), 결과 문구. 버튼 글자의 이모지는 빼고 아이콘만 둠, 캘린더 버튼은 OutlinedButton → Button(자료 받기의 '폴더 열기'와 같은 모양). 결과 문구는 처음에 숨기고 버튼을 누르면 보이게. 탭 전체와 아래 카드 세 개 목록에 horizontal_alignment=STRETCH를 넣어 카드 너비를 맞춤
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). 실제 앱을 알림·캘린더 탭으로 띄워 캡처: 맨 위 카드에 제목·설명·버튼이 보이고, 아래 카드 네 개 너비가 같음 (버튼을 눌러 결과 문구가 나오는 것은 직접 확인 못 함)
+
+### 2026-12-07 06:26
+- 요청: 알림·캘린더의 공지사항 감지 일정에 같은 글자가 여러 번 나오는 문제 확인 → 모두 고치고 공지 일정은 자동으로 다시 만들게, 앞의 알림·캘린더 화면 정리와 같이 커밋
+- 변경: 원인 세 가지. (1) parsing/schedules.py가 공지 제목에 키워드가 있으면 본문 모든 줄을 일정 후보로 봐서 '작성자 : … 작성일 : …' 줄(공지 올린 시각)과 '이전글 : …' 아래 날짜(다른 글 작성일)를 일정으로 잡음 → 글 정보 줄은 건너뛰고 이전글·다음글 줄에서 멈춤. (2) event_title에 '[과목] 키워드: 제목'을 넣어 화면이 과목을 한 번 더 붙이고 키워드가 세 번 나옴 → event_title은 공지 제목(제목에 키워드가 없을 때만 '키워드: 제목'), alerts.py 상세는 '요약: …'만, calendar_export.py 제목은 '[공지일정] 과목 - 일정'(과제 마감과 같은 모양). (3) 일정은 글을 처음 받을 때만 덧붙여서 잘못 찾은 일정이 계속 남음 → collectors/notices.py에 split_saved_article·rebuild_notice_schedules·rebuild_all_notice_schedules 추가, save_article의 일정 찾기와 _append_schedules 삭제, jobs.fetch가 자료 받기 끝에(캘린더 만들기 전에) 저장 폴더 전체의 공지일정.json을 다시 만듦. 테스트: tests/lms/parsing/test_schedules.py 새로(3개), test_notices.py에 2개. uv version --bump patch로 0.12.2 → 0.12.3 (바로 위 알림·캘린더 화면 정리와 한 커밋)
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(77개 통과). 받아 둔 공지 45개에 새 규칙을 돌려 일정 10개 확인 (작성일·이전글 날짜로 잡힌 것 없음), 실제 저장 폴더의 공지일정.json을 다시 만듦 (컴퓨터과학개론 2개 → 0개). 앱 알림·캘린더 탭 캡처: '[C프로그래밍_이정빈] 시험: 기말고사 안내 및 힌트 / 요약: 일시: 2026년 12월 8일 10시~12시 …'로 과목·키워드가 한 번씩만 보임. 남은 문제(이번에 안 고침): '11.15'식 날짜 규칙이 다른 숫자를 날짜로 잡는 경우(사고와표현 06-05), '9-12시'를 12시로 읽는 경우(일본어입문). 캘린더(.ics) 파일은 다음 자료 받기 때 다시 만들어짐 (지금 파일에는 예전 가짜 일정이 남아 있음)
+- 결정: 공지 일정은 자료 받기가 끝날 때마다 받아 둔 본문.md 전체에서 다시 만든다 (일정 찾는 규칙을 고쳐도 예전 공지까지 반영되고, 잘못 찾은 일정이 남지 않게)
+
+### 2026-12-07 06:35
+- 요청: 남은 문제(캘린더 파일이 예전 일정 그대로, 소수를 날짜로 읽음, '9-12시'를 12시로 읽음) 모두 고치기 + 새로고침을 누르면 알림·캘린더에 보이는 항목만 LMS에서 다시 확인하게 (과제를 제출하고 새로고침해도 그대로였음), 커밋
+- 변경: jobs.py에 recheck_alerts 추가: collect_pending_alerts로 지금 보이는 강의·과제를 모아 그 과목만 로그인해 강의 있으면 LmsFetcher.refresh_attendance, 과제 있으면 fetch_and_save_assignments를 다시 돌리고(세션 만료 시 자동 로그인 후 한 번 더), 캘린더를 다시 만든 뒤 목록에서 빠진 항목(제출·출석 확인됨)을 진행 기록에 알림. 보이는 항목이 없으면 브라우저를 열지 않음. 과목 번호·라벨은 data.json(없으면 assignments.json)에서, 과제 파일의 과목 이름은 자료 받기가 적어 둔 LMS 이름을 그대로 씀(_saved_course_info, _saved_lms_course_name). gui/alerts_view.py: 새로고침을 아이콘 버튼 → '새로고침' 버튼(run_job으로 recheck_alerts 실행, 작업 중 막음), 설명에 새로고침 한 줄 추가, 진행 막대용 show_progress를 받음(app.py에서 넘김). 캘린더 열기는 파일이 있어도 매번 새로 만듦. config.py: DEFAULT_CALENDAR_FILE(쓰는 곳 없음) → CALENDAR_FILENAME, jobs·alerts_view가 같이 씀. parsing/schedules.py: 'M.D'는 뒤에 (요일)이 있을 때만 날짜('M/D'는 그대로), 시간 규칙이 '9-12시'·'10~11시' 범위의 앞 숫자를 시작 시각으로 읽음. 테스트: test_schedules 3개, test_jobs 3개 추가. uv version --bump minor로 0.12.3 → 0.13.0
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(83개 통과). 받아 둔 공지로 일정 다시 만들기: 9개(사고와표현 06-05 사라짐, 일본어입문 중간고사 12:00 → 09:00). 실제 LMS로 recheck_alerts 실행: 지금은 보이는 항목이 없어 '다시 확인할 강의·과제가 없습니다'(사용자가 06:30에 자료 받기를 해서 C프로그래밍 과제가 이미 제출 완료로 저장돼 있었음). 확인용 스크립트(scratchpad, 커밋 안 함)로 'C프로그래밍에 강의·과제가 보인다'고 가정하고 실행: 로그인 → 출석 현황·과제 현황 다시 받기 → '목록에서 빠진 항목 2개' 출력까지 동작 (이때 과제 파일의 과목 이름이 폴더 이름으로 바뀌는 것을 발견해 고치고 파일 값도 되돌림). 앱 알림·캘린더 탭 캡처: 설명 세 줄과 새로고침 버튼 확인 (GUI에서 새로고침 버튼을 직접 눌러 보지는 않음)
+- 결정: 새로고침은 보이는 강의·과제가 있는 과목만 LMS에서 다시 확인한다 (전체 자료 받기보다 빠르고, 방금 제출·시청한 결과를 바로 볼 수 있게)
+
+### 2026-12-07 06:39
+- 요청: 강의 보기 탭에서 '지금 볼 영상이 없습니다'를 볼 영상 상자 안에, 남은 영상 개수는 상자 밖 '볼 영상' 옆에 보이게 (+ 앞으로 코드를 고쳤을 때 앱이 실행 중이면 최신 버전으로 다시 켜기)
+- 변경: gui/watch_view.py: 카드 안의 summary_text를 없애고 '볼 영상' 제목 옆에 count_text('N개 남음 · 모두 합쳐 약 H:MM', 영상이 없으면 '0개 남음', 이번에 본 영상이 있으면 '· 이번에 끝까지 본 영상 N개는 목록에서 뺐습니다')를 둠. 볼 영상이 없으면 목록 상자 안에 '지금 볼 영상이 없습니다. (…)' 안내. tests/gui/test_watch_view.py를 count_text로 바꾸고 빈 목록 테스트 1개 추가. 앱 다시 켜기 요청은 에이전트 메모리에 저장(코드 아님)
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(84개 통과). 실제 앱을 강의 보기 탭으로 띄워 캡처: 상자 안에 안내 문구, '볼 영상' 옆에 개수 (영상이 있을 때 화면은 직접 확인 못 함). 실행 중이던 앱을 닫고 uv run lms-mate로 다시 켬
+
+### 2026-12-07 06:43
+- 요청: 강의 보기 수정 커밋(0.13.1) 후, 알림·캘린더 탭과 자료 받기가 끝날 때 나오는 글자 옆의 이모지 없애기
+- 변경: gui/alerts_view.py 카드 제목 🎬⚠️📅, '없습니다 🎉', 결과 문구 📱📅⚠️ 삭제. alerts.py 남은 시간 '(⚠️ 즉시 필요!)' → '(즉시 필요!)'. jobs.py 자료 받기 끝 문구(📅 캘린더 생성 완료, 🔔 [마감 임박 긴급 알림] → [마감 임박 알림], 🎬 강의, ⚠️ 과제, 📱 핸드폰 알림)와 새로고침 결과의 ✔ 삭제. gui/app.py 진행 막대 아래 결과 '✔ 자료 받기 끝' → '자료 받기 끝'. 그대로 둔 것: 핸드폰 푸시 제목(📢⚠️), 설정 탭(📌⏱️⚠️🔔✅❌), 과제현황.md(⚠️✅❌), 진행 기록의 작업 시작 표시 ▶
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(84개 통과). 실제 앱을 알림·캘린더 탭으로 띄워 캡처: 이모지 없이 보임 (자료 받기를 실제로 돌려 끝 문구를 보지는 않음). 실행 중이던 앱을 닫고 uvw run lms-mate로 다시 켬 (0.13.1)
+
+### 2026-12-07 06:49
+- 요청: 설정 탭 이모지도 모두 없애고, 바로 위 알림·캘린더·자료 받기 이모지 삭제와 함께 커밋
+- 변경: gui/settings_view.py의 📌⏱️⚠️🔔✅❌ 삭제 (알림 시점 안내, 알림 시간 공백 안내, 토픽 안내·테스트 알림 제목·발송 결과 문구). uv version --bump patch --no-sync로 0.13.1 → 0.13.2 (앱이 실행 중이라 lms-mate.exe가 잠겨 있어 --no-sync)
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(84개 통과). 실제 앱을 설정 탭으로 띄워 캡처: 이모지 없음 (테스트 알림 발송은 눌러 보지 않음)
+
+### 2026-12-07 06:52
+- 요청: 강의 보기에 출석 인정 기간이 지났지만 출석 못 한 영상도 보이게(회색으로 구분, 기간 안 영상보다 무조건 아래), '강의 보기 시작'만 누르면 그 영상은 안 보고 옆 '모든 영상 시청' 체크 시에만 보기, 완성하면 커밋·푸시
+- 변경: saved_courses.py: PendingLecture에 expired 추가, list_unwatched_lectures(…, include_expired=False)가 True면 기간 안 영상(마감 순) 뒤에 기간이 지난 출석 X 영상(마감 순, expired=True)을 붙임. 기본 동작은 그대로(기간 안만). _pending_lecture → _unattended_lecture(기간 판단은 호출하는 쪽에서). gui/watch_view.py: 기간 지난 영상까지 읽어 맨 아래에 회색 글씨(ft.Colors.OUTLINE)와 '출석 기간 지남 MM-DD HH:MM'로 표시, '강의 보기 시작' 옆에 '모든 영상 시청 (기간 지난 영상 포함)' 체크박스(작업 중 막음), lectures_to_watch()가 체크 안 하면 기간 지난 영상을 뺌, 기간 안 영상이 없는데 체크 없이 시작하면 빨간 안내만 하고 시작 안 함, 개수 옆에 '출석 기간 지난 영상 N개', 기간 안 영상이 없으면 상자 맨 위에 '지금 출석 기간 안인 영상이 없습니다.'. 설명에 한 줄 추가. jobs.py: _check_attendance가 기간 안 영상만 출석을 다시 받아 세고, 기간 지난 영상은 '봤지만 출석에 반영 안 됨'만 알림(기간 지난 영상만 봤으면 브라우저 작업 없이 끝). watch의 영상별 출력에 '출석 기간 지남' 표시. 테스트 4개 추가(saved_courses 1, watch_view 2, jobs 1). uv version --bump minor --no-sync로 0.13.2 → 0.14.0
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(88개 통과). 실제 앱을 강의 보기 탭으로 띄워 캡처: 기간 안 영상 0개, 기간 지난 영상 12개가 회색·'출석 기간 지남'으로 보이고, 체크박스가 시작 버튼 옆에 있음. 기간 지난 영상을 실제로 재생해 보지는 않음 (LMS가 기간이 지난 영상 재생을 막는지는 확인 못 함)
+- 결정: 기간이 지난 영상은 기본으로 보지 않고 '모든 영상 시청'을 체크했을 때만 기간 안 영상 다음에 본다 (봐도 출석에 반영되지 않으므로)

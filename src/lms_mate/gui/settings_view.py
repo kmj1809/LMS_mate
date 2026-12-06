@@ -245,11 +245,11 @@ class SettingsView:
                     self.add_time_msg,
                     ft.Divider(),
                     small_text(
-                        "📌 설정된 마감 알림 시점 (스마트폰 캘린더 알림 및 푸시 알림에 자동 반영):"
+                        "설정된 마감 알림 시점 (스마트폰 캘린더 알림 및 푸시 알림에 자동 반영):"
                     ),
                     self.chips_row,
                     ft.Divider(),
-                    small_text("⏱️ 알림 시간 공백 (반복 알림 간격):"),
+                    small_text("알림 시간 공백 (반복 알림 간격):"),
                     ft.Row(
                         [self.lecture_interval_field, self.assignment_interval_field],
                         wrap=True,
@@ -580,7 +580,7 @@ class SettingsView:
         settings = load_settings()
         topic = settings.phone_alert_topic
         if not topic:
-            self.phone_status_text.value = "⚠️ 수신 토픽을 먼저 입력하세요."
+            self.phone_status_text.value = "수신 토픽을 먼저 입력하세요."
             self.phone_status_text.color = ft.Colors.ERROR
             self.phone_status_text.update()
             return
@@ -591,16 +591,16 @@ class SettingsView:
 
         success = send_phone_push(
             topic=topic,
-            title="🔔 LMS Mate 테스트 알림",
+            title="LMS Mate 테스트 알림",
             message=(
                 "핸드폰 알림이 정상적으로 연동되었습니다! "
                 "마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다."
             ),
         )
         if success:
-            self.phone_status_text.value = "✅ 핸드폰으로 테스트 알림이 발송되었습니다!"
+            self.phone_status_text.value = "핸드폰으로 테스트 알림이 발송되었습니다!"
             self.phone_status_text.color = ft.Colors.PRIMARY
         else:
-            self.phone_status_text.value = "❌ 발송 실패 (인터넷 연결 또는 토픽 확인)"
+            self.phone_status_text.value = "발송 실패 (인터넷 연결 또는 토픽 확인)"
             self.phone_status_text.color = ft.Colors.ERROR
         self.phone_status_text.update()

@@ -2,11 +2,11 @@
 
 자료를 받으면 과목 폴더마다 data.json이 생긴다. (lms/collectors/attendance.py)
 - list_saved_courses: 과목 id·이름 ('자료 받기' 탭의 과목 고르기)
-- list_unwatched_lectures: 아직 출석 안 된 영상 ('강의 보기' 탭)
+- list_unwatched_lectures: 아직 출석 안 된 영상 ('강의 보기' 탭, 기간 지난 영상은 골라서)
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -44,29 +44,54 @@ class PendingLecture:
     viewer_url: str  # 재생 창 주소 (mod/xncommons/viewer.php 또는 mod/vod/viewer.php)
     end: datetime  # 출석 인정 기간이 끝나는 때
     length_seconds: int | None  # 영상 길이(초). 모르면 None
+    # 다 본 뒤 출석을 다시 확인할 때 쓴다 (data.json의 course_id·course_labels)
+    course_id: str = ""
+    course_labels: list[str] = field(default_factory=list)
+    # 출석 인정 기간이 이미 지난 영상. 봐도 출석에는 반영되지 않는다.
+    expired: bool = False
 
 
-def list_unwatched_lectures(save_dir: Path, now: datetime) -> list[PendingLecture]:
-    """출석이 X이고 아직 출석 인정 기간 안인 영상을, 마감이 빠른 순서로 찾는다.
+def list_unwatched_lectures(
+    save_dir: Path, now: datetime, include_expired: bool = False
+) -> list[PendingLecture]:
+    """출석이 X인 영상을 찾는다.
 
+    - 기본: 아직 출석 인정 기간 안인 영상만, 마감이 빠른 순서로.
+    - include_expired=True: 그 뒤에 기간이 이미 지난 영상(expired=True)도 마감이 빠른 순서로 붙인다.
+      기간이 지난 영상은 항상 기간 안 영상보다 뒤에 온다.
     - 출석 대상이 아닌 영상(attended가 null)과 이미 출석한 영상은 뺀다.
-    - 재생 창 주소가 없거나 기간을 모르는 영상도 뺀다. (자동으로 볼 수 없거나 볼 필요를 모름)
+    - 재생 창 주소가 없거나 기간을 모르는 영상, 아직 기간이 시작 안 한 영상도 뺀다.
     - data.json은 마지막으로 자료를 받은 때의 상태다. 최신 출석은 '자료 받기'로 다시 받아야 반영된다.
     """
-    lectures: list[PendingLecture] = []
+    in_period: list[PendingLecture] = []
+    expired: list[PendingLecture] = []
     for data_file, data in _read_data_files(save_dir):
         course_name = str(data.get("course_name") or data_file.parent.name)
+        course_id = str(data.get("course_id") or "")
+        labels = [str(label) for label in data.get("course_labels") or []]
         for item in data.get("lectures") or []:
-            lecture = _pending_lecture(course_name, item, now)
-            if lecture is not None:
-                lectures.append(lecture)
-    return sorted(lectures, key=lambda lecture: (lecture.end, lecture.course_name))
+            found = _unattended_lecture(course_name, item)
+            if found is None:
+                continue
+            lecture, start = found
+            lecture.course_id = course_id
+            lecture.course_labels = labels
+            if start <= now <= lecture.end:
+                in_period.append(lecture)
+            elif lecture.end < now and include_expired:
+                lecture.expired = True
+                expired.append(lecture)
+
+    def by_deadline(lecture: PendingLecture) -> tuple[datetime, str]:
+        return (lecture.end, lecture.course_name)
+
+    return sorted(in_period, key=by_deadline) + sorted(expired, key=by_deadline)
 
 
-def _pending_lecture(
-    course_name: str, item: object, now: datetime
-) -> PendingLecture | None:
-    """data.json의 영상 하나가 지금 봐야 할 영상이면 PendingLecture로, 아니면 None."""
+def _unattended_lecture(
+    course_name: str, item: object
+) -> tuple[PendingLecture, datetime] | None:
+    """data.json의 영상 하나가 출석 X이고 재생할 수 있으면 (영상, 기간 시작), 아니면 None."""
     if not isinstance(item, dict) or item.get("attended") is not False:
         return None
     viewer_url = item.get("viewer_url") or ""
@@ -75,10 +100,10 @@ def _pending_lecture(
         end = datetime.fromisoformat(item.get("end") or "")
     except ValueError:
         return None
-    if not viewer_url or not start <= now <= end:
+    if not viewer_url:
         return None
     length = item.get("length_seconds")
-    return PendingLecture(
+    lecture = PendingLecture(
         course_name=course_name,
         week=str(item.get("week") or ""),
         title=str(item.get("title") or ""),
@@ -86,6 +111,7 @@ def _pending_lecture(
         end=end,
         length_seconds=length if isinstance(length, int) else None,
     )
+    return lecture, start
 
 
 def _read_data_files(save_dir: Path) -> list[tuple[Path, dict]]:

@@ -1,7 +1,11 @@
-"""공지사항 게시판 받기.
+"""공지사항 게시판 받기와, 받아 둔 공지에서 일정 찾기.
 
 저장: <과목>/공지사항/<공지번호>_<제목>_<MM-DD>/본문.md, 첨부파일들
 공지번호는 게시판에 올라온 순서다. (가장 오래된 글이 1)
+
+공지 일정(<과목>/공지일정.json)은 글을 받을 때 만들지 않고, 자료 받기가 끝날 때마다
+받아 둔 본문.md 전체에서 처음부터 다시 만든다. (rebuild_all_notice_schedules)
+일정 찾는 규칙을 고쳐도 예전에 받은 공지까지 바로 반영되고, 잘못 찾았던 일정도 남지 않는다.
 """
 
 import json
@@ -22,9 +26,11 @@ from lms_mate.lms.parsing.names import article_folder_name
 from lms_mate.lms.parsing.schedules import (
     NoticeSchedule,
     extract_schedules_from_article,
+    schedules_to_data,
 )
 
 BODY_FILENAME = "본문.md"
+NOTICES_FOLDER = "공지사항"
 SCHEDULES_FILENAME = NOTICES_SCHEDULES_FILENAME
 
 
@@ -82,8 +88,8 @@ def find_saved_article_ids(folder: Path) -> set[str]:
 
 def save_article(
     client: LmsClient, article: PageLink, number: int, folder: Path
-) -> list[NoticeSchedule]:
-    """게시글 하나의 본문과 첨부파일을 '<공지번호>_<제목>_<MM-DD>' 폴더에 저장하고 일정을 감지한다."""
+) -> None:
+    """게시글 하나의 본문과 첨부파일을 '<공지번호>_<제목>_<MM-DD>' 폴더에 저장한다."""
     title = article.text or "제목없음"
     client.open(article.href)
     text = client.page.evaluate(scripts.ARTICLE_TEXT)
@@ -102,57 +108,58 @@ def save_article(
     )
     print(f"    + 공지: {article_dir.name}")
 
-    # 공지사항 본문에서 일정 감지
-    course_name = folder.parent.name
-    schedules = extract_schedules_from_article(
-        text=text,
-        notice_title=title,
-        notice_url=article.href,
-        course_id=folder.parent.name,
-        course_name=course_name,
-    )
-    if schedules:
-        for schedule in schedules:
-            print(
-                f"      📅 공지 일정 감지: [{schedule.keyword}] "
-                f"{schedule.start.replace('T', ' ')} - {title}"
-            )
-        _append_schedules(folder.parent / SCHEDULES_FILENAME, schedules)
 
+def split_saved_article(content: str) -> tuple[str, str, str]:
+    """저장한 본문.md 글자를 (제목, 원본 주소, 게시글 글자)로 나눈다.
+
+    본문.md 모양: '# 제목' / 빈 줄 / '원본: 주소' / 빈 줄 / 게시글 글자 (save_article이 씀)
+    """
+    title = ""
+    url = ""
+    lines = content.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("# ") and not title:
+            title = line.removeprefix("# ").strip()
+        elif line.startswith("원본:"):
+            url = line.removeprefix("원본:").strip()
+            return title, url, "\n".join(lines[index + 1 :]).strip()
+    return title, url, ""
+
+
+def rebuild_notice_schedules(course_dir: Path) -> list[NoticeSchedule]:
+    """과목 하나의 받아 둔 공지를 모두 다시 읽어 공지일정.json을 처음부터 새로 쓴다.
+
+    LMS에 접속하지 않는다. 받아 둔 공지가 없으면(공지사항 폴더가 없으면) 아무것도 쓰지 않는다.
+    """
+    notices_dir = course_dir / NOTICES_FOLDER
+    if not notices_dir.is_dir():
+        return []
+
+    schedules: list[NoticeSchedule] = []
+    for body_file in sorted(notices_dir.glob(f"*/{BODY_FILENAME}")):
+        title, url, text = split_saved_article(body_file.read_text(encoding="utf-8"))
+        schedules += extract_schedules_from_article(
+            text=text,
+            notice_title=title,
+            notice_url=url,
+            course_id=course_dir.name,
+            course_name=course_dir.name,
+        )
+
+    # 일정이 하나도 없어도 빈 목록으로 써서, 예전에 잘못 찾았던 일정을 지운다.
+    (course_dir / SCHEDULES_FILENAME).write_text(
+        json.dumps(schedules_to_data(schedules), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     return schedules
 
 
-def _append_schedules(filepath: Path, new_schedules: list[NoticeSchedule]) -> None:
-    """공지일정.json에 새 일정을 중복 없이 병합하여 저장한다."""
-    existing_list: list[dict] = []
-    if filepath.exists():
-        try:
-            existing_list = json.loads(filepath.read_text(encoding="utf-8"))
-        except OSError, ValueError:
-            existing_list = []
-
-    seen = {
-        (item.get("notice_url"), item.get("start"), item.get("keyword"))
-        for item in existing_list
-    }
-    for schedule in new_schedules:
-        key = (schedule.notice_url, schedule.start, schedule.keyword)
-        if key not in seen:
-            seen.add(key)
-            existing_list.append(
-                {
-                    "course_id": schedule.course_id,
-                    "course_name": schedule.course_name,
-                    "notice_title": schedule.notice_title,
-                    "notice_url": schedule.notice_url,
-                    "event_title": schedule.event_title,
-                    "start": schedule.start,
-                    "end": schedule.end,
-                    "keyword": schedule.keyword,
-                    "snippet": schedule.snippet,
-                }
-            )
-
-    filepath.write_text(
-        json.dumps(existing_list, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+def rebuild_all_notice_schedules(save_dir: Path) -> int:
+    """저장 폴더의 모든 과목에서 공지일정.json을 다시 만들고, 찾은 일정 수를 돌려준다."""
+    if not save_dir.is_dir():
+        return 0
+    total = 0
+    for course_dir in sorted(save_dir.iterdir()):
+        if course_dir.is_dir():
+            total += len(rebuild_notice_schedules(course_dir))
+    return total

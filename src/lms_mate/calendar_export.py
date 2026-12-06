@@ -150,7 +150,10 @@ def generate_ics_calendar(
                         start_dt + timedelta(hours=2) if start_dt else None
                     )
                     if start_dt and start_dt >= now - timedelta(days=1):
-                        title = f"[공지일정] {s.get('event_title', '일정')}"
+                        # 과제 마감과 같은 모양: '[공지일정] 과목 - 일정 이름'
+                        title = (
+                            f"[공지일정] {course_name} - {s.get('event_title', '일정')}"
+                        )
                         desc = (
                             f"과목: {course_name}\\n"
                             f"구분: {s.get('keyword', '')}\\n"

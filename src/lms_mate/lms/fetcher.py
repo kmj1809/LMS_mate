@@ -95,6 +95,15 @@ class LmsFetcher:
         if self._on_progress is not None:
             self._on_progress(fraction, label)
 
+    def refresh_attendance(
+        self, course_id: str, course_dir: Path, course_labels: list[str]
+    ) -> None:
+        """과목의 출석 현황(출석현황.md, data.json)만 다시 받는다. (강의 보기가 끝난 뒤)"""
+        # lang=ko: 세션 언어가 영어여도 강의 제목이 한국어로 나와, 받아 둔 제목과 맞게 한다.
+        self.client.open(f"{LMS_BASE_URL}/course/view.php?id={course_id}&lang=ko")
+        course_page = read_course_page_attendance(self.client)
+        save_attendance(self.client, course_id, course_page, course_dir, course_labels)
+
     def fetch_course(
         self, course_id: str, course_index: int = 0, course_count: int = 1
     ) -> None:
