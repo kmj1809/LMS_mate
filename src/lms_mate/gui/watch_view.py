@@ -75,6 +75,8 @@ class WatchView:
                 list_box,
             ],
             expand=True,
+            # 볼 영상이 없어도 목록 상자가 좁은 막대로 줄지 않게 양옆을 꽉 채운다.
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     def refresh(self) -> None:

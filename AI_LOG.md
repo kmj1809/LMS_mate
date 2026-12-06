@@ -280,3 +280,13 @@
 - 요청: 알림·캘린더 탭이 회색으로 아무것도 안 보이는 문제 고치고 0.12.1로 커밋
 - 변경: gui/alerts_view.py 머리글 Row(wrap=True)에서 ft.Container(expand=True) 한 줄 삭제. 줄바꿈 Row 안의 expand 칸은 Flutter가 배치하지 못해 탭 전체가 회색 박스로 그려졌음 (alignment=SPACE_BETWEEN이 이미 버튼을 벌려 줘서 빈 칸이 필요 없음). uv version --bump patch로 0.12.0 → 0.12.1
 - 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). scratchpad 예제로 wrap Row + expand 칸이면 회색, 빼면 정상인 것을 창 캡처로 비교. 실제 앱을 알림·캘린더 탭으로 띄워 캡처: 머리글 버튼과 강의·과제·공지 카드가 정상으로 보임 (핸드폰 알림 보내기·캘린더 열기 버튼은 눌러 보지 않음)
+
+### 2026-12-07 06:12
+- 요청: 강의 보기 탭에서 볼 영상이 없을 때 '볼 영상' 아래 상자가 어색함, 상자 기본 크기를 양옆으로 늘리기
+- 변경: gui/watch_view.py의 탭 전체 Column에 horizontal_alignment=STRETCH 추가. 목록 상자가 내용 너비로 줄어 영상이 없을 때 좁은 세로 막대처럼 보이던 것을 양옆 꽉 차게 바꿈 (위 강의 보기 카드도 같은 너비로 맞춰짐)
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). 실제 앱을 강의 보기 탭으로 띄워 고치기 전·후 캡처 비교 (볼 영상 0개 상태만 확인, 목록이 있을 때 화면은 직접 확인 못 함)
+
+### 2026-12-07 06:14
+- 요청: 창 아래 진행 막대 길이가 위 상자들과 안 맞으니 늘리고, 강의 보기 상자 너비 수정과 함께 커밋
+- 변경: gui/app.py에서 퍼센트 글자(폭 40)를 막대 옆에서 빼고 아래 글줄(지금 하는 일) 오른쪽 끝으로 옮김. 막대는 혼자 한 줄을 차지해 위 상자들과 같은 너비가 됨. progress_text에 expand=True, progress_percent의 고정 폭 제거. uv version --bump patch로 0.12.1 → 0.12.2 (바로 위 강의 보기 상자 너비 수정과 한 커밋)
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). 실제 앱을 강의 보기 탭으로 띄워 대기 중 상태와 진행 42% 상태를 캡처: 두 경우 모두 막대 오른쪽 끝이 목록 상자와 맞고, 42%는 아래 글줄 오른쪽 끝에 보임

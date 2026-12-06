@@ -60,9 +60,9 @@ class LmsMateApp:
             value=0, expand=True, bar_height=6, border_radius=3
         )
         self.progress_text = ft.Text(
-            "대기 중", size=12, color=ft.Colors.ON_SURFACE_VARIANT
+            "대기 중", size=12, color=ft.Colors.ON_SURFACE_VARIANT, expand=True
         )
-        self.progress_percent = ft.Text("", size=12, width=40)
+        self.progress_percent = ft.Text("", size=12)
 
     def build(self) -> None:
         """창에 화면 요소를 배치한다."""
@@ -77,11 +77,13 @@ class LmsMateApp:
                 self.tab_area,
                 # 진행 막대와 그 아래 글씨는 붙여서(간격 2) 한 덩어리로 보이게,
                 # 위쪽 여백(6)으로 막대를 살짝 아래로 내린다.
+                # 막대가 위 상자들과 같은 너비가 되도록, 퍼센트는 막대 옆이 아니라
+                # 아래 글줄의 오른쪽 끝에 둔다.
                 ft.Container(
                     ft.Column(
                         [
-                            ft.Row([self.progress_bar, self.progress_percent]),
-                            self.progress_text,
+                            ft.Row([self.progress_bar]),
+                            ft.Row([self.progress_text, self.progress_percent]),
                         ],
                         spacing=2,
                     ),
