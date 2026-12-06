@@ -20,6 +20,7 @@ from lms_mate.calendar_export import generate_ics_calendar
 from lms_mate.config import STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
 from lms_mate.lms.browser import launch_browser, open_context
+from lms_mate.lms.collectors.notices import rebuild_all_notice_schedules
 from lms_mate.lms.credentials import Credentials, load_credentials
 from lms_mate.lms.errors import (
     BlockedError,
@@ -101,6 +102,10 @@ def fetch(
             raise JobError(f"{error}\n잠시 뒤에 다시 시도해 보세요.") from None
         finally:
             browser.close()
+
+    # 받아 둔 공지 전체에서 공지 일정을 다시 만든다. (캘린더·알림이 이 파일을 읽는다)
+    schedule_count = rebuild_all_notice_schedules(save_dir)
+    print(f"\n공지에서 찾은 일정: {schedule_count}개")
 
     settings = load_settings()
     if settings.auto_calendar_export:

@@ -14,7 +14,7 @@ from lms_mate.alerts import (
     dispatch_phone_notifications,
 )
 from lms_mate.calendar_export import generate_ics_calendar
-from lms_mate.gui.widgets import RunJob, section_card
+from lms_mate.gui.widgets import RunJob, section_card, small_text
 from lms_mate.settings import load_settings
 
 
@@ -34,16 +34,17 @@ class AlertsView:
         # 공지 일정 목록 UI
         self.notices_col = ft.Column(spacing=6)
 
-        # 상태 및 핸드폰 알림 상태 문구
-        self.status_text = ft.Text(size=13, color=ft.Colors.PRIMARY)
+        # 핸드폰 알림·캘린더 버튼을 누른 결과 문구 (처음에는 숨김)
+        self.status_text = ft.Text(size=13, color=ft.Colors.PRIMARY, visible=False)
 
+        # 다른 탭과 같은 모양: 아이콘만 쓰고 글자에는 이모지를 넣지 않는다.
         self.send_phone_button = ft.FilledButton(
-            content="📱 핸드폰으로 알림 보내기",
+            content="핸드폰으로 알림 보내기",
             icon=ft.Icons.PHONELINK_RING,
             on_click=self.on_send_phone_alert,
         )
-        self.open_calendar_button = ft.OutlinedButton(
-            content="📅 캘린더(.ics) 파일 열기",
+        self.open_calendar_button = ft.Button(
+            content="캘린더(.ics) 파일 열기",
             icon=ft.Icons.CALENDAR_MONTH,
             on_click=self.on_open_calendar,
         )
@@ -54,20 +55,29 @@ class AlertsView:
         )
         self.action_buttons: list[ft.Control] = [self.send_phone_button]
 
+        # 맨 위 카드: 자료 받기·강의 보기 탭처럼 제목, 설명, 그 아래 버튼
+        alerts_card = section_card(
+            "알림·캘린더",
+            small_text(
+                "'자료 받기'로 받아 둔 자료에서 마감이 다가오는 강의·미제출 과제와 "
+                "공지사항 속 일정을 모아 보여 줍니다.\n"
+                "핸드폰 알림은 설정 탭에 적은 토픽(ntfy.sh)으로 보내고, "
+                "캘린더(.ics) 파일은 휴대폰·구글 캘린더에 가져올 수 있습니다."
+            ),
+            ft.Row(
+                [
+                    self.send_phone_button,
+                    self.open_calendar_button,
+                    self.refresh_button,
+                ],
+                wrap=True,
+            ),
+            self.status_text,
+        )
+
         self.content = ft.Column(
             [
-                ft.Row(
-                    [
-                        ft.Text("알림 및 캘린더", size=20, weight=ft.FontWeight.BOLD),
-                        self.send_phone_button,
-                        self.open_calendar_button,
-                        self.refresh_button,
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    wrap=True,
-                ),
-                self.status_text,
-                ft.Divider(height=1),
+                alerts_card,
                 ft.Container(
                     ft.Column(
                         [
@@ -100,12 +110,16 @@ class AlertsView:
                             ),
                         ],
                         scroll=ft.ScrollMode.AUTO,
+                        # 카드 세 개가 내용 길이와 상관없이 같은 너비가 되게 한다.
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                     expand=True,
                 ),
             ],
             expand=True,
             spacing=10,
+            # 맨 위 카드도 강의 보기 탭처럼 양옆을 꽉 채운다.
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     def refresh(self) -> None:
@@ -219,6 +233,7 @@ class AlertsView:
         def apply() -> None:
             self.status_text.value = message
             self.status_text.color = color
+            self.status_text.visible = True
 
         if self._on_screen is not None:
             self._on_screen(apply)
@@ -270,4 +285,5 @@ class AlertsView:
             self.status_text.value = f"📅 캘린더 파일을 열었습니다: {cal_path.name}"
         except OSError as e:
             self.status_text.value = f"캘린더 파일 열기 실패: {e}"
+        self.status_text.visible = True
         self.status_text.update()

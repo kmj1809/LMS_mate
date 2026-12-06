@@ -178,7 +178,8 @@ def collect_pending_alerts(
                                     if rem >= timedelta(0)
                                     else "진행 중/종료",
                                     url=s.get("notice_url", ""),
-                                    details=f"키워드: {s.get('keyword', '')} | 요약: {s.get('snippet', '')}",
+                                    # 키워드는 제목(event_title)에 이미 들어 있어 따로 적지 않는다.
+                                    details=f"요약: {s.get('snippet', '')}",
                                     priority=int(rem.total_seconds())
                                     if rem >= timedelta(0)
                                     else 0,
