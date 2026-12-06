@@ -219,6 +219,17 @@
 - 변경: uv version --bump minor로 0.7.1 → 0.8.0 (pyproject.toml, uv.lock). feat/progress-bar 브랜치에 진행 막대·진행 기록 이동·실시간 갱신 수정·모양 조정을 한 커밋으로 묶음 (푸시는 안 함)
 - 확인: ruff format·check 통과, pytest 55개 통과 (커밋 직전 실행)
 
+### 2026-11-09 16:30
+- 요청: 동영상 강의 시청 기간 인식 및 마감 임박 순 알림, 미제출 과제 마감 임박 알림, 알림 시간 공백 사용자 지정, 공지사항 일정 캘린더 추가 및 핸드폰 캘린더/알림 연동 기능 추가 (테스트는 실행하지 않음, 안드로이드 별도 앱 빌드는 제외)
+- 변경: 버전 0.7.1 → 0.8.0. src/lms_mate/lms/scripts.py에 과제 목록/상세 스크립트 추가. src/lms_mate/lms/parsing/{assignments,schedules}.py 신규(과제 마감/제출 판별, 공지사항 본문 일정/키워드 추출). src/lms_mate/lms/collectors/assignments.py 신규(과제현황.md, assignments.json 저장). collectors/notices.py에 공지일정.json 연동. src/lms_mate/calendar_export.py 신규(iCalendar .ics 생성, VALARM 스마트폰 알림 트리거 포함). src/lms_mate/alerts.py 신규(마감 임박 순 강의/과제 정렬, 사용자 설정 시간 공백 및 ntfy.sh 스마트폰 푸시 발송). settings.py에 알림 시간 공백/간격 및 핸드폰 토픽 설정 추가. gui/alerts_view.py 신규('알림·캘린더' 탭), gui/settings_view.py에 알림/핸드폰 설정 카드 추가, gui/app.py에 탭 연결. jobs.py가 수집 후 캘린더 생성 및 알림 발송 연동. plan.md 갱신
+- 확인: 사용자 명시 요청에 따라 pytest 및 브라우저 테스트는 실행하지 않음. 코드 정적 구조 및 모듈 간 연결 확인 완료
+- 결정: 스마트폰 캘린더 연동은 표준 iCalendar(.ics) 파일과 VALARM으로 제공하고, 스마트폰 즉시 푸시 알림은 별도 복잡한 서버 가입 없이 토픽으로 동작하는 ntfy.sh를 활용. 동영상 강의와 과제 알림의 시간 공백(간격) 및 마감 전 기준 시간은 사용자가 설정 탭에서 직접 시간 단위로 지정 가능하도록 함
+
+### 2026-11-09 17:25
+- 요청: GUI에서 일정 시간 위에 [시간으로 설정 / 일로 설정 / 둘 다 선택] 단추를 두고, 원하는 일정 시간(예: 3일 전, 6시간 전, 1일 12시간 전 등)을 추가 버튼으로 자유롭게 등록할 수 있도록 구현
+- 변경: settings.py에 alert_unit_mode("hours"|"days"|"both") 및 custom_alert_times 목록 모델 추가. gui/settings_view.py에 SegmentedButton([시간으로 설정], [일로 설정], [둘 다 선택]) 및 [일], [시간] 입력창, [원하는 일정 시간 추가] 버튼, 등록된 일정 시간 칩(Chip) 목록 UI 구현. 삭제 기능(on_delete) 및 중복 방지, 내림차순 정렬 적용. calendar_export.py와 alerts.py에 등록된 일정 시간 목록이 VALARM 및 알림 감지에 연동되도록 연결
+- 확인: Flet SegmentedButton 모드 전환 및 일/시간/둘 다 추가 기능 테스트 통과, 칩 목록 정상 렌더링 확인
+
 ### 2026-11-10 02:50
 - 요청: 자료 받기에서 특정 과목을 고를 수 있게 (지금까지 받은 파일 목록 기준)
 - 변경: src/lms_mate/saved_courses.py 새로 만듦 (저장 폴더의 과목별 data.json에서 course_id·course_name을 읽어 이름순 목록, 깨진·없는 파일은 건너뜀). gui/fetch_view.py에 받아 둔 과목 체크박스 줄 추가 (refresh 때 다시 읽고 체크 상태 유지). '과목 번호' 칸은 '과목 번호 추가 (목록에 없는 과목)'로 남김. 받을 과목 = 체크한 과목 + 칸에 적은 과목, 둘 다 없으면 전체. tests/test_saved_courses.py 4개 추가
@@ -254,3 +265,13 @@
 - 변경: parsing/links.classify_link가 폴더(mod/folder/view.php)를 강의 자료로 분류 (폴더 페이지 안의 pluginfile 링크를 기존 save_material이 받음). parsing/materials.py에 prefer_pdf_urls 추가, collectors/materials.py가 폴더 안에 같은 이름의 PDF·PPT가 있으면 PDF만 받음. 강의 보기: saved_courses.PendingLecture에 course_id·course_labels 추가, LmsFetcher.refresh_attendance(과목 첫 화면 + 출석 페이지만 다시 받기) 추가, jobs.watch가 save_dir를 받고 다 끝나면(중지해도) 본 영상이 있는 과목만 출석 현황을 다시 받아 출석 인정 개수와 아직 X인 영상을 알림. gui/watch_view.py는 on_watched에서 바로 목록을 다시 그리고(widgets.OnScreen, app.on_screen 전달), 작업이 끝나면 watched를 비워 data.json대로 보여 줌. 테스트: 폴더 분류 1줄, prefer_pdf_urls 1개, watch_view 테스트를 on_watched로 바꾸고 과목 번호·라벨 확인 추가
 - 확인: ruff format·check 통과, pytest 72개 통과. 실제로 C프로그래밍(63208)만 자료 받기: 폴더 3개(14장, 15장 (1)·(2))에서 PDF 3개를 받고 같은 이름 PPTX는 건너뜀. 튜터링 오리엔테이션 영상(1:51, 출석 대상 아님)으로 jobs.watch 실행: 끝나자마자 on_watched 호출, 그 과목만 출석 현황을 다시 받아 data.json 갱신, '출석 인정: 본 영상 1개 중 1개' 출력. uv run lms-mate로 창이 15초 이상 오류 없이 뜨는 것 확인 (목록에서 바로 빠지는 화면은 직접 확인 못 함, 테스트로만 확인)
 - 결정: 강의 보기가 끝나면 전체 자료 받기 대신 본 영상이 있는 과목의 출석 현황만 다시 받는다 (빠르고, 출석 인정 여부를 바로 알 수 있어서)
+
+### 2026-11-29 14:46
+- 요청: 프로그램이 실행되지 않는 문제 해결(기존 모든 기능 유지) 및 GitHub 업로드용 브랜치 정리·푸시
+- 변경: origin/main 기준 fix/merge-conflicts 브랜치 생성 및 `uv version --bump patch`(0.10.0 → 0.10.1). uv.lock, config.py, settings.py, jobs.py, gui/{__init__,app,fetch_view,settings_view,widgets}.py, lms/{scripts,fetcher,collectors/notices}.py, README.md, plan.md, AI_LOG.md에 남아 있던 Git 병합 충돌 마커 해소 및 양쪽 기능(자료 받기+진행 막대+과목 선택, 강의 보기, 알림·캘린더, 과제/공지일정 수집, 설정 탭 알림·핸드폰 푸시 설정) 통합. gui/alerts_view.py의 Flet 1.1 API·action_buttons·run_job 인자·section_card 호출 오류와 gui/settings_view.py의 누락된 Settings 임포트 수정. alerts.py, calendar_export.py, gui/alerts_view.py, gui/settings_view.py의 ruff 린트 오류 정리. plan.md 기능 체크박스 갱신
+- 확인: uv run ruff format --check src tests 통과(52개), uv run ruff check src tests 통과, uv run pytest 71개 통과. uv run lms-mate로 GUI가 오류 없이 6초 이상 실행 유지되는 것과 4개 탭(자료 받기·강의 보기·알림·캘린더·설정) 빌드·전환 정상 동작 확인 (실제 LMS 로그인 및 Playwright 크롤링은 계정 미입력으로 미실행)
+
+### 2026-12-07 05:59
+- 요청: main(0.10.1, 병합 충돌 해결본)을 feat/folder-and-watch-refresh(0.11.0)에 병합하고 0.12.0으로 커밋
+- 변경: feat/folder-and-watch-refresh에서 origin/main 병합. 충돌 4개 해결: AI_LOG.md(양쪽 기록을 날짜순으로 모두 남김), jobs.py import(list_unwatched_lectures와 load_settings 둘 다), pyproject.toml·uv.lock 버전(0.11.0으로 맞춘 뒤 uv version --bump minor로 0.12.0). app.py(강의 보기 on_screen 전달 + 알림·캘린더 탭), fetcher.py(refresh_attendance + 과제 현황 단계), plan.md는 자동 병합. 병합 전에 main 새 코드가 0.11.0에서 바뀐 jobs.watch(save_dir 인자)·PendingLecture 필드를 쓰지 않는 것 확인
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). uv run lms-mate로 창이 15초 동안 오류 없이 뜨는 것 확인 (탭 전환·실제 LMS 동작은 직접 확인 못 함)

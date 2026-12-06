@@ -13,6 +13,7 @@ from contextlib import redirect_stdout
 
 import flet as ft
 
+from lms_mate.gui.alerts_view import AlertsView
 from lms_mate.gui.fetch_view import FetchView
 from lms_mate.gui.settings_view import SettingsView
 from lms_mate.gui.watch_view import WatchView
@@ -26,6 +27,7 @@ class LmsMateApp:
         # 진행 기록: 모든 작업의 출력이 쌓인다. 화면에는 '자료 받기' 탭에만 보인다.
         self.log_view = ft.ListView(expand=True, spacing=1, auto_scroll=True)
         self.settings_view = SettingsView(self.run_job)
+        self.alerts_view = AlertsView(self.run_job, self.on_screen)
         # (메뉴 이름, 아이콘, 화면)
         self.tabs = [
             (
@@ -38,6 +40,7 @@ class LmsMateApp:
                 ft.Icons.SMART_DISPLAY,
                 WatchView(self.run_job, self.show_progress, self.on_screen),
             ),
+            ("알림·캘린더", ft.Icons.NOTIFICATIONS_ACTIVE, self.alerts_view),
             ("설정", ft.Icons.SETTINGS, self.settings_view),
         ]
 
@@ -65,8 +68,8 @@ class LmsMateApp:
         """창에 화면 요소를 배치한다."""
         page = self.page
         page.title = "LMS Mate - 경기대 LMS 수강 도우미"
-        page.window.width = 760
-        page.window.height = 820
+        page.window.width = 800
+        page.window.height = 840
         page.padding = 12
 
         right_side = ft.Column(

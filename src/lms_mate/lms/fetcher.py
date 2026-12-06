@@ -15,6 +15,7 @@ from playwright.sync_api import BrowserContext
 from lms_mate.config import LMS_BASE_URL
 from lms_mate.lms import scripts
 from lms_mate.lms.client import LmsClient
+from lms_mate.lms.collectors.assignments import fetch_and_save_assignments
 from lms_mate.lms.collectors.attendance import (
     read_course_page_attendance,
     save_attendance,
@@ -126,8 +127,8 @@ class LmsFetcher:
         # 같은 자료가 PPT·PDF 두 가지로 올라와 있으면 PDF만 받는다.
         chosen = prefer_pdf(materials)
 
-        # 진행 막대용 단계: 강의계획서 1 + 공지 게시판 수 + 강의 자료 수 + 출석 현황 1
-        step_count = 1 + len(boards) + len(chosen) + 1
+        # 진행 막대용 단계: 강의계획서 1 + 공지 게시판 수 + 강의 자료 수 + 출석 현황 1 + 과제 현황 1
+        step_count = 1 + len(boards) + len(chosen) + 2
         step = 0
         course_label = f"과목 {course_index + 1}/{course_count} {course_dir.name}"
 
@@ -162,6 +163,11 @@ class LmsFetcher:
             course_dir,
             self._labels.get(course_id, []),
         )
+        step += 1
+
+        report("과제 현황")
+        fetch_and_save_assignments(client, course_id, course_name, course_dir)
+        step += 1
 
 
 def _split_course_links(

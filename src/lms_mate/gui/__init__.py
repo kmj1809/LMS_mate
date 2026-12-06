@@ -2,6 +2,8 @@
 
 - app.py           창 틀: 왼쪽 메뉴, 진행 막대, 진행 기록 모으기, 오래 걸리는 작업 실행
 - fetch_view.py    '자료 받기' 탭 (진행 기록도 여기에 보인다)
+- watch_view.py    '강의 보기' 탭
+- alerts_view.py   '알림·캘린더' 탭
 - settings_view.py '설정' 탭 (로그인 방식, 계정, 세션)
 - widgets.py       여러 화면이 같이 쓰는 부품
 

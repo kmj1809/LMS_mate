@@ -10,6 +10,7 @@ import threading
 
 import flet as ft
 
+from lms_mate.alerts import send_phone_push
 from lms_mate.config import DEFAULT_SAVE_DIR, STATE_FILE
 from lms_mate.gui.widgets import (
     RunJob,
@@ -24,7 +25,7 @@ from lms_mate.lms.credentials import (
     auto_login_username,
     delete_credentials,
 )
-from lms_mate.settings import load_settings, save_settings
+from lms_mate.settings import Settings, load_settings, save_settings
 
 
 class SettingsView:
@@ -126,6 +127,83 @@ class SettingsView:
             on_click=self.on_reset_save_dir,
         )
 
+        # ---------- 알림 단위 모드 단추 (시간 / 일 / 둘 다 선택) ----------
+        self.unit_mode_button = ft.SegmentedButton(
+            segments=[
+                ft.Segment(
+                    value="hours",
+                    label=ft.Text("시간으로 설정"),
+                    icon=ft.Icons.ACCESS_TIME,
+                ),
+                ft.Segment(
+                    value="days",
+                    label=ft.Text("일로 설정"),
+                    icon=ft.Icons.CALENDAR_TODAY,
+                ),
+                ft.Segment(
+                    value="both",
+                    label=ft.Text("둘 다 선택"),
+                    icon=ft.Icons.AUTO_AWESOME_MOTION,
+                ),
+            ],
+            selected=["both"],
+            on_change=self.on_change_unit_mode,
+        )
+
+        # 원하는 일정 시간 추가 입력 영역
+        self.input_days = ft.TextField(
+            label="일",
+            width=90,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            hint_text="예: 3",
+        )
+        self.input_hours = ft.TextField(
+            label="시간",
+            width=90,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            hint_text="예: 6",
+        )
+        self.add_time_button = ft.FilledButton(
+            content="원하는 일정 시간 추가",
+            icon=ft.Icons.ADD_ALARM,
+            on_click=self.on_add_custom_time,
+        )
+        self.add_time_msg = ft.Text(size=12, color=ft.Colors.ERROR, visible=False)
+
+        # 설정된 알림 일정 시간 칩 목록
+        self.chips_row = ft.Row(wrap=True, spacing=8)
+
+        # 알림 시간 공백 (반복 간격)
+        self.lecture_interval_field = ft.TextField(
+            label="강의 알림 시간 공백 (간격, 시간)",
+            width=220,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_change=self.on_change_interval_settings,
+        )
+        self.assignment_interval_field = ft.TextField(
+            label="과제 알림 시간 공백 (간격, 시간)",
+            width=220,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_change=self.on_change_interval_settings,
+        )
+
+        # ---------- 핸드폰 푸시 알림 설정 ----------
+        self.enable_phone_switch = ft.Switch(
+            label="핸드폰 알림 활성화",
+            on_change=self.on_change_phone_settings,
+        )
+        self.phone_topic_field = ft.TextField(
+            label="핸드폰 수신 토픽 (ntfy.sh)",
+            expand=True,
+            helper="스마트폰에 'ntfy' 앱을 설치하고 동일한 토픽 이름을 구독하면 실시간 팝업 알림을 받습니다.",
+            on_change=self.on_change_phone_settings,
+        )
+        self.test_phone_button = ft.FilledButton(
+            content="핸드폰 테스트 알림 보내기",
+            icon=ft.Icons.SEND_TO_MOBILE,
+            on_click=self.on_test_phone_alert,
+        )
+        self.phone_status_text = ft.Text(size=12, color=ft.Colors.PRIMARY)
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
         self.action_buttons: list[ft.Control] = [
             self.method_group,
@@ -133,6 +211,8 @@ class SettingsView:
             self.delete_account_button,
             self.manual_login_button,
             self.delete_session_button,
+            self.add_time_button,
+            self.test_phone_button,
         ]
 
         self.content = ft.Column(
@@ -146,6 +226,43 @@ class SettingsView:
                     self.manual_box,
                     ft.Divider(),
                     ft.Row([self.session_text, self.delete_session_button], wrap=True),
+                ),
+                section_card(
+                    "알림 일정 시간 및 주기 설정 (시간 / 일 / 둘 다 선택)",
+                    small_text(
+                        "상단 단추에서 시간, 일, 둘 다 선택 중 원하는 단위를 고르고 원하는 일정 시간을 추가하세요."
+                    ),
+                    ft.Row([self.unit_mode_button], wrap=True),
+                    ft.Row(
+                        [
+                            self.input_days,
+                            self.input_hours,
+                            self.add_time_button,
+                        ],
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        wrap=True,
+                    ),
+                    self.add_time_msg,
+                    ft.Divider(),
+                    small_text(
+                        "📌 설정된 마감 알림 시점 (스마트폰 캘린더 알림 및 푸시 알림에 자동 반영):"
+                    ),
+                    self.chips_row,
+                    ft.Divider(),
+                    small_text("⏱️ 알림 시간 공백 (반복 알림 간격):"),
+                    ft.Row(
+                        [self.lecture_interval_field, self.assignment_interval_field],
+                        wrap=True,
+                    ),
+                ),
+                section_card(
+                    "핸드폰(스마트폰) 알림",
+                    small_text(
+                        "핸드폰으로 마감 임박 강의와 미제출 과제 알림을 즉시 수신합니다."
+                    ),
+                    self.enable_phone_switch,
+                    ft.Row([self.phone_topic_field]),
+                    ft.Row([self.test_phone_button, self.phone_status_text]),
                 ),
                 section_card(
                     "저장 위치",
@@ -183,6 +300,16 @@ class SettingsView:
             "세션(쿠키): 저장됨" if STATE_FILE.exists() else "세션(쿠키): 없음"
         )
         self.delete_session_button.visible = STATE_FILE.exists()
+
+        # 알림 단위 모드 및 일정 시간 칩 갱신
+        self.unit_mode_button.selected = [settings.alert_unit_mode]
+        self._update_unit_inputs_visibility(settings.alert_unit_mode)
+        self._render_chips(settings)
+
+        self.lecture_interval_field.value = str(settings.lecture_interval_hours)
+        self.assignment_interval_field.value = str(settings.assignment_interval_hours)
+        self.enable_phone_switch.value = settings.enable_phone_alert
+        self.phone_topic_field.value = settings.phone_alert_topic
 
     def is_ready(self) -> bool:
         """바로 자료를 받을 수 있는 상태인지. (아니면 프로그램을 설정 탭에서 시작한다)"""
@@ -277,3 +404,203 @@ class SettingsView:
             print("로그인 세션을 지웠습니다.")
 
         self.run_job("세션 지우기", delete_session)
+
+    # ---------- 알림 단위 모드 및 일정 시간 관리 ----------
+
+    def _update_unit_inputs_visibility(self, mode: str) -> None:
+        """단위 모드('hours', 'days', 'both')에 따라 일/시간 입력칸 노출 조절."""
+        self.input_days.visible = mode in ("days", "both")
+        self.input_hours.visible = mode in ("hours", "both")
+        try:
+            self.input_days.update()
+            self.input_hours.update()
+        except RuntimeError:
+            pass
+
+    def on_change_unit_mode(self, _: ft.Event) -> None:
+        """단추 클릭으로 단위 모드('hours', 'days', 'both') 변경."""
+        sel = self.unit_mode_button.selected
+        if isinstance(sel, (list, tuple, set)) and len(sel) > 0:
+            selected = str(next(iter(sel)))
+        else:
+            selected = "both"
+        settings = load_settings()
+        settings.alert_unit_mode = selected
+        save_settings(settings)
+
+        self._update_unit_inputs_visibility(selected)
+        self.add_time_msg.visible = False
+        try:
+            self.content.update()
+        except RuntimeError:
+            pass
+
+    def _render_chips(self, settings: Settings) -> None:
+        """등록된 알림 일정 시간 칩들을 렌더링."""
+        self.chips_row.controls.clear()
+        times = getattr(settings, "custom_alert_times", [])
+        if not times:
+            self.chips_row.controls.append(
+                ft.Text(
+                    "등록된 알림 시간이 없습니다. 위에서 시간을 추가하세요.",
+                    size=12,
+                    color=ft.Colors.OUTLINE,
+                )
+            )
+        else:
+            for item in times:
+                chip = ft.Chip(
+                    label=ft.Text(item.get("label", "")),
+                    delete_icon=ft.Icons.CLOSE,
+                    delete_icon_color=ft.Colors.ERROR,
+                    on_delete=lambda _, t=item: self.on_delete_custom_time(t),
+                )
+                self.chips_row.controls.append(chip)
+        try:
+            self.chips_row.update()
+        except RuntimeError:
+            pass
+
+    def on_add_custom_time(self, _: ft.Event) -> None:
+        """원하는 일정 시간 추가 버튼 클릭."""
+        settings = load_settings()
+        mode = settings.alert_unit_mode
+
+        days_val = 0
+        hours_val = 0
+
+        days_str = (self.input_days.value or "").strip()
+        hours_str = (self.input_hours.value or "").strip()
+
+        if mode in ("days", "both") and days_str:
+            if not days_str.isdigit():
+                self._show_add_msg("일 수는 숫자만 입력하세요.")
+                return
+            days_val = int(days_str)
+
+        if mode in ("hours", "both") and hours_str:
+            if not hours_str.isdigit():
+                self._show_add_msg("시간은 숫자만 입력하세요.")
+                return
+            hours_val = int(hours_str)
+
+        total_hours = days_val * 24 + hours_val
+        if total_hours <= 0:
+            self._show_add_msg("0보다 큰 시간을 입력해 주세요.")
+            return
+
+        # 레이블 생성
+        if days_val > 0 and hours_val > 0:
+            label = f"{days_val}일 {hours_val}시간 전"
+        elif days_val > 0:
+            label = f"{days_val}일 전"
+        else:
+            label = f"{hours_val}시간 전"
+
+        # 중복 체크
+        existing_hours = {t.get("total_hours") for t in settings.custom_alert_times}
+        if total_hours in existing_hours:
+            self._show_add_msg(f"'{label}'은 이미 추가되어 있습니다.")
+            return
+
+        self.add_time_msg.visible = False
+        settings.custom_alert_times.append(
+            {
+                "days": days_val,
+                "hours": hours_val,
+                "total_hours": total_hours,
+                "label": label,
+            }
+        )
+        # 큰 시간부터 순서대로 정렬
+        settings.custom_alert_times.sort(
+            key=lambda t: t.get("total_hours", 0), reverse=True
+        )
+        # 최대 알림 기준 시간도 갱신
+        settings.lecture_alert_hours = max(settings.lecture_alert_hours, total_hours)
+        settings.assignment_alert_hours = max(
+            settings.assignment_alert_hours, total_hours
+        )
+
+        save_settings(settings)
+
+        self.input_days.value = ""
+        self.input_hours.value = ""
+        try:
+            self.input_days.update()
+            self.input_hours.update()
+        except RuntimeError:
+            pass
+        self._render_chips(settings)
+
+    def _show_add_msg(self, msg: str) -> None:
+        self.add_time_msg.value = msg
+        self.add_time_msg.visible = True
+        try:
+            self.add_time_msg.update()
+        except RuntimeError:
+            pass
+
+    def on_delete_custom_time(self, item: dict) -> None:
+        """칩의 X를 눌러 알림 일정 시간 삭제."""
+        settings = load_settings()
+        target_h = item.get("total_hours")
+        settings.custom_alert_times = [
+            t for t in settings.custom_alert_times if t.get("total_hours") != target_h
+        ]
+        save_settings(settings)
+        self._render_chips(settings)
+
+    def on_change_interval_settings(self, _: ft.Event) -> None:
+        """알림 시간 공백(간격) 설정 저장."""
+        settings = load_settings()
+        try:
+            val = int((self.lecture_interval_field.value or "").strip())
+            if val > 0:
+                settings.lecture_interval_hours = val
+        except ValueError:
+            pass
+        try:
+            val = int((self.assignment_interval_field.value or "").strip())
+            if val > 0:
+                settings.assignment_interval_hours = val
+        except ValueError:
+            pass
+        save_settings(settings)
+
+    def on_change_phone_settings(self, _: ft.Event) -> None:
+        """핸드폰 알림 활성화 여부 및 ntfy 수신 토픽 저장."""
+        settings = load_settings()
+        settings.enable_phone_alert = bool(self.enable_phone_switch.value)
+        settings.phone_alert_topic = (self.phone_topic_field.value or "").strip()
+        save_settings(settings)
+
+    def on_test_phone_alert(self, _: ft.Event) -> None:
+        """핸드폰 테스트 알림 전송."""
+        settings = load_settings()
+        topic = settings.phone_alert_topic
+        if not topic:
+            self.phone_status_text.value = "⚠️ 수신 토픽을 먼저 입력하세요."
+            self.phone_status_text.color = ft.Colors.ERROR
+            self.phone_status_text.update()
+            return
+
+        self.phone_status_text.value = "테스트 알림 전송 중..."
+        self.phone_status_text.color = ft.Colors.PRIMARY
+        self.phone_status_text.update()
+
+        success = send_phone_push(
+            topic=topic,
+            title="🔔 LMS Mate 테스트 알림",
+            message=(
+                "핸드폰 알림이 정상적으로 연동되었습니다! "
+                "마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다."
+            ),
+        )
+        if success:
+            self.phone_status_text.value = "✅ 핸드폰으로 테스트 알림이 발송되었습니다!"
+            self.phone_status_text.color = ft.Colors.PRIMARY
+        else:
+            self.phone_status_text.value = "❌ 발송 실패 (인터넷 연결 또는 토픽 확인)"
+            self.phone_status_text.color = ft.Colors.ERROR
+        self.phone_status_text.update()

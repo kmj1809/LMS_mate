@@ -15,6 +15,8 @@ from keyring.errors import KeyringError
 from playwright.sync_api import BrowserContext, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
+from lms_mate.alerts import collect_pending_alerts, dispatch_phone_notifications
+from lms_mate.calendar_export import generate_ics_calendar
 from lms_mate.config import STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
 from lms_mate.lms.browser import launch_browser, open_context
@@ -29,7 +31,7 @@ from lms_mate.lms.errors import (
 from lms_mate.lms.fetcher import LmsFetcher, ProgressCallback
 from lms_mate.lms.watcher import LectureWatcher, ShouldStop, format_clock
 from lms_mate.saved_courses import PendingLecture, list_unwatched_lectures
-from lms_mate.settings import LoginMethod
+from lms_mate.settings import LoginMethod, load_settings
 
 
 class JobError(Exception):
@@ -99,6 +101,34 @@ def fetch(
             raise JobError(f"{error}\n잠시 뒤에 다시 시도해 보세요.") from None
         finally:
             browser.close()
+
+    settings = load_settings()
+    if settings.auto_calendar_export:
+        cal_file = save_dir / "lms_mate_calendar.ics"
+        cal_count = generate_ics_calendar(save_dir, cal_file, settings)
+        print(f"\n📅 캘린더 생성 완료 ({cal_count}개 일정): {cal_file}")
+
+    # 마감 임박 강의 및 미제출 과제 점검
+    lectures, assignments, _ = collect_pending_alerts(save_dir, settings)
+    if lectures or assignments:
+        print("\n" + "=" * 50)
+        print("🔔 [마감 임박 긴급 알림]")
+        for lec in lectures[:5]:
+            print(
+                f"  - 🎬 강의: {lec.title} ({lec.course_name}) -> "
+                f"{lec.deadline_str} 마감 ({lec.time_remaining_str})"
+            )
+        for assign in assignments[:5]:
+            print(
+                f"  - ⚠️ 과제: {assign.title} ({assign.course_name}) -> "
+                f"{assign.deadline_str} 마감 ({assign.time_remaining_str})"
+            )
+        print("=" * 50)
+
+    # 핸드폰 알림 전송 (시간 공백 확인 후 발송)
+    if settings.enable_phone_alert and settings.phone_alert_topic:
+        _, msg = dispatch_phone_notifications(save_dir, settings)
+        print(f"📱 핸드폰 알림: {msg}")
 
     print(f"\n완료: {save_dir}")
 
