@@ -4,13 +4,10 @@
 공지번호는 게시판에 올라온 순서다. (가장 오래된 글이 1)
 """
 
-<<<<<<< HEAD
-=======
 import json
->>>>>>> b1bdca7 (first_try)
 from pathlib import Path
 
-from lms_mate.config import MAX_BOARD_PAGES
+from lms_mate.config import MAX_BOARD_PAGES, NOTICES_SCHEDULES_FILENAME
 from lms_mate.lms import scripts
 from lms_mate.lms.client import LmsClient
 from lms_mate.lms.parsing.articles import find_posted_month_day
@@ -22,20 +19,13 @@ from lms_mate.lms.parsing.links import (
     is_board_page,
 )
 from lms_mate.lms.parsing.names import article_folder_name
-<<<<<<< HEAD
-
-BODY_FILENAME = "본문.md"
-=======
 from lms_mate.lms.parsing.schedules import (
     NoticeSchedule,
     extract_schedules_from_article,
-    schedules_to_data,
 )
 
 BODY_FILENAME = "본문.md"
-SCHEDULES_FILENAME = "공지일정.json"
-
->>>>>>> b1bdca7 (first_try)
+SCHEDULES_FILENAME = NOTICES_SCHEDULES_FILENAME
 
 
 def save_board(client: LmsClient, board_id: str, board: PageLink, folder: Path) -> None:
@@ -92,13 +82,8 @@ def find_saved_article_ids(folder: Path) -> set[str]:
 
 def save_article(
     client: LmsClient, article: PageLink, number: int, folder: Path
-<<<<<<< HEAD
-) -> None:
-    """게시글 하나의 본문과 첨부파일을 '<공지번호>_<제목>_<MM-DD>' 폴더에 저장한다."""
-=======
 ) -> list[NoticeSchedule]:
     """게시글 하나의 본문과 첨부파일을 '<공지번호>_<제목>_<MM-DD>' 폴더에 저장하고 일정을 감지한다."""
->>>>>>> b1bdca7 (first_try)
     title = article.text or "제목없음"
     client.open(article.href)
     text = client.page.evaluate(scripts.ARTICLE_TEXT)
@@ -116,8 +101,6 @@ def save_article(
         f"# {title}\n\n원본: {article.href}\n\n{text}\n", encoding="utf-8"
     )
     print(f"    + 공지: {article_dir.name}")
-<<<<<<< HEAD
-=======
 
     # 공지사항 본문에서 일정 감지
     course_name = folder.parent.name
@@ -129,8 +112,11 @@ def save_article(
         course_name=course_name,
     )
     if schedules:
-        for s in schedules:
-            print(f"      📅 공지 일정 감지: [{s.keyword}] {s.start.replace('T', ' ')} - {title}")
+        for schedule in schedules:
+            print(
+                f"      📅 공지 일정 감지: [{schedule.keyword}] "
+                f"{schedule.start.replace('T', ' ')} - {title}"
+            )
         _append_schedules(folder.parent / SCHEDULES_FILENAME, schedules)
 
     return schedules
@@ -138,32 +124,35 @@ def save_article(
 
 def _append_schedules(filepath: Path, new_schedules: list[NoticeSchedule]) -> None:
     """공지일정.json에 새 일정을 중복 없이 병합하여 저장한다."""
-    existing_list = []
+    existing_list: list[dict] = []
     if filepath.exists():
         try:
             existing_list = json.loads(filepath.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             existing_list = []
 
-    seen = {(item.get("notice_url"), item.get("start"), item.get("keyword")) for item in existing_list}
-    for s in new_schedules:
-        key = (s.notice_url, s.start, s.keyword)
+    seen = {
+        (item.get("notice_url"), item.get("start"), item.get("keyword"))
+        for item in existing_list
+    }
+    for schedule in new_schedules:
+        key = (schedule.notice_url, schedule.start, schedule.keyword)
         if key not in seen:
             seen.add(key)
             existing_list.append(
                 {
-                    "course_id": s.course_id,
-                    "course_name": s.course_name,
-                    "notice_title": s.notice_title,
-                    "notice_url": s.notice_url,
-                    "event_title": s.event_title,
-                    "start": s.start,
-                    "end": s.end,
-                    "keyword": s.keyword,
-                    "snippet": s.snippet,
+                    "course_id": schedule.course_id,
+                    "course_name": schedule.course_name,
+                    "notice_title": schedule.notice_title,
+                    "notice_url": schedule.notice_url,
+                    "event_title": schedule.event_title,
+                    "start": schedule.start,
+                    "end": schedule.end,
+                    "keyword": schedule.keyword,
+                    "snippet": schedule.snippet,
                 }
             )
 
-    filepath.write_text(json.dumps(existing_list, ensure_ascii=False, indent=2), encoding="utf-8")
-
->>>>>>> b1bdca7 (first_try)
+    filepath.write_text(
+        json.dumps(existing_list, ensure_ascii=False, indent=2), encoding="utf-8"
+    )

@@ -38,9 +38,16 @@ def parse_assignment_due_date(raw: str, ref_year: int | None = None) -> datetime
         ref_year = datetime.now().year
 
     # 1. 표준 ISO / YYYY-MM-DD HH:MM:SS
-    iso_match = re.search(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?", cleaned)
+    iso_match = re.search(
+        r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?",
+        cleaned,
+    )
     if iso_match:
-        y, m, d = int(iso_match.group(1)), int(iso_match.group(2)), int(iso_match.group(3))
+        y, m, d = (
+            int(iso_match.group(1)),
+            int(iso_match.group(2)),
+            int(iso_match.group(3)),
+        )
         hh = int(iso_match.group(4) or 23)
         mm = int(iso_match.group(5) or 59)
         ss = int(iso_match.group(6) or 0)
@@ -114,14 +121,18 @@ def assignment_still_open(due_dt: datetime | None, now: datetime) -> bool:
     return due_dt is not None and now <= due_dt
 
 
-def assignment_time_remaining(due_dt: datetime | None, now: datetime) -> timedelta | None:
+def assignment_time_remaining(
+    due_dt: datetime | None, now: datetime
+) -> timedelta | None:
     """과제 마감까지 남은 시간."""
     if due_dt is None:
         return None
     return due_dt - now
 
 
-def format_assignments_markdown(assignments: list[Assignment], checked_at: datetime) -> str:
+def format_assignments_markdown(
+    assignments: list[Assignment], checked_at: datetime
+) -> str:
     """과제현황.md 내용을 생성한다. 미제출 과제를 상단에 강조."""
     lines = [
         "# 과제 현황",
@@ -131,16 +142,16 @@ def format_assignments_markdown(assignments: list[Assignment], checked_at: datet
     ]
 
     unsubmitted_open = [
-        a for a in assignments
-        if not a.submitted and assignment_still_open(
+        a
+        for a in assignments
+        if not a.submitted
+        and assignment_still_open(
             datetime.fromisoformat(a.due_date) if a.due_date else None, checked_at
         )
     ]
     # 마감 임박 순서로 정렬
     unsubmitted_open.sort(
-        key=lambda a: (
-            datetime.fromisoformat(a.due_date) if a.due_date else datetime.max
-        )
+        key=lambda a: datetime.fromisoformat(a.due_date) if a.due_date else datetime.max
     )
 
     if unsubmitted_open:
@@ -153,7 +164,9 @@ def format_assignments_markdown(assignments: list[Assignment], checked_at: datet
         for a in unsubmitted_open:
             due_str = a.due_date.replace("T", " ") if a.due_date else a.due_date_raw
             link_str = f"[제출하러 가기]({a.url})" if a.url else "-"
-            lines.append(f"| {a.section} | **{a.title}** | {due_str} | {a.status or '미제출'} | {link_str} |")
+            lines.append(
+                f"| {a.section} | **{a.title}** | {due_str} | {a.status or '미제출'} | {link_str} |"
+            )
         lines.append("")
 
     lines += [
@@ -163,10 +176,14 @@ def format_assignments_markdown(assignments: list[Assignment], checked_at: datet
         "|---|---|---|---|---|",
     ]
     for a in assignments:
-        due_str = a.due_date.replace("T", " ") if a.due_date else (a.due_date_raw or "-")
+        due_str = (
+            a.due_date.replace("T", " ") if a.due_date else (a.due_date_raw or "-")
+        )
         sub_mark = "✅ 제출 완료" if a.submitted else "❌ 미제출"
         title_link = f"[{a.title}]({a.url})" if a.url else a.title
-        lines.append(f"| {a.section} | {title_link} | {due_str} | {sub_mark} | {a.status or '-'} |")
+        lines.append(
+            f"| {a.section} | {title_link} | {due_str} | {sub_mark} | {a.status or '-'} |"
+        )
 
     lines.append("")
     return "\n".join(lines)

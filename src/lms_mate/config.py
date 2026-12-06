@@ -53,18 +53,12 @@ DOWNLOAD_TIMEOUT_MS = 180_000
 
 # 받지 않을 파일 확장자. 강의 소개 영상 같은 동영상은 용량이 커서 기본으로 건너뛴다.
 SKIP_FILE_EXTENSIONS = {".mp4", ".avi", ".mov", ".wmv", ".mkv", ".m4v"}
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
 
 # 스마트폰 캘린더 연동용 기본 iCalendar (.ics) 파일 경로
 DEFAULT_CALENDAR_FILE = DEFAULT_SAVE_DIR / "lms_mate_calendar.ics"
 
 # 공지사항 일정 파일명
 NOTICES_SCHEDULES_FILENAME = "공지일정.json"
-
->>>>>>> b1bdca7 (first_try)
-=======
 
 # ---------- 강의 보기 (영상 자동 재생) ----------
 
@@ -90,4 +84,3 @@ WATCH_GIVE_UP_SECONDS = 300
 
 # 영상이 끝난 뒤 창을 닫기 전에 기다리는 시간(초). 마지막 진도가 학교 서버에 보고되게 한다.
 WATCH_END_WAIT_SECONDS = 15
->>>>>>> fc56fd8d34a0124df9eee0dbb867c66c135d4187

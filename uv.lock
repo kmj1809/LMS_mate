@@ -1,9 +1,5 @@
 version = 1
-<<<<<<< HEAD
-revision = 5
-=======
 revision = 3
->>>>>>> b1bdca7 (first_try)
 requires-python = ">=3.14"
 
 [[package]]
@@ -309,7 +305,7 @@ wheels = [
 
 [[package]]
 name = "lms-mate"
-version = "0.10.0"
+version = "0.10.1"
 source = { editable = "." }
 dependencies = [
     { name = "flet" },

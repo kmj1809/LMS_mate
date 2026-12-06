@@ -10,10 +10,7 @@ import threading
 
 import flet as ft
 
-<<<<<<< HEAD
-=======
 from lms_mate.alerts import send_phone_push
->>>>>>> b1bdca7 (first_try)
 from lms_mate.config import DEFAULT_SAVE_DIR, STATE_FILE
 from lms_mate.gui.widgets import (
     RunJob,
@@ -22,17 +19,13 @@ from lms_mate.gui.widgets import (
     section_card,
     small_text,
 )
-<<<<<<< HEAD
-=======
-
->>>>>>> b1bdca7 (first_try)
 from lms_mate.lms.auth import enable_auto_login, login
 from lms_mate.lms.credentials import (
     Credentials,
     auto_login_username,
     delete_credentials,
 )
-from lms_mate.settings import load_settings, save_settings
+from lms_mate.settings import Settings, load_settings, save_settings
 
 
 class SettingsView:
@@ -134,14 +127,24 @@ class SettingsView:
             on_click=self.on_reset_save_dir,
         )
 
-<<<<<<< HEAD
-=======
         # ---------- 알림 단위 모드 단추 (시간 / 일 / 둘 다 선택) ----------
         self.unit_mode_button = ft.SegmentedButton(
             segments=[
-                ft.Segment(value="hours", label=ft.Text("시간으로 설정"), icon=ft.Icons.ACCESS_TIME),
-                ft.Segment(value="days", label=ft.Text("일로 설정"), icon=ft.Icons.CALENDAR_TODAY),
-                ft.Segment(value="both", label=ft.Text("둘 다 선택"), icon=ft.Icons.AUTO_AWESOME_MOTION),
+                ft.Segment(
+                    value="hours",
+                    label=ft.Text("시간으로 설정"),
+                    icon=ft.Icons.ACCESS_TIME,
+                ),
+                ft.Segment(
+                    value="days",
+                    label=ft.Text("일로 설정"),
+                    icon=ft.Icons.CALENDAR_TODAY,
+                ),
+                ft.Segment(
+                    value="both",
+                    label=ft.Text("둘 다 선택"),
+                    icon=ft.Icons.AUTO_AWESOME_MOTION,
+                ),
             ],
             selected=["both"],
             on_change=self.on_change_unit_mode,
@@ -201,8 +204,6 @@ class SettingsView:
             on_click=self.on_test_phone_alert,
         )
         self.phone_status_text = ft.Text(size=12, color=ft.Colors.PRIMARY)
-
->>>>>>> b1bdca7 (first_try)
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
         self.action_buttons: list[ft.Control] = [
             self.method_group,
@@ -210,11 +211,8 @@ class SettingsView:
             self.delete_account_button,
             self.manual_login_button,
             self.delete_session_button,
-<<<<<<< HEAD
-=======
             self.add_time_button,
             self.test_phone_button,
->>>>>>> b1bdca7 (first_try)
         ]
 
         self.content = ft.Column(
@@ -230,8 +228,6 @@ class SettingsView:
                     ft.Row([self.session_text, self.delete_session_button], wrap=True),
                 ),
                 section_card(
-<<<<<<< HEAD
-=======
                     "알림 일정 시간 및 주기 설정 (시간 / 일 / 둘 다 선택)",
                     small_text(
                         "상단 단추에서 시간, 일, 둘 다 선택 중 원하는 단위를 고르고 원하는 일정 시간을 추가하세요."
@@ -248,11 +244,16 @@ class SettingsView:
                     ),
                     self.add_time_msg,
                     ft.Divider(),
-                    small_text("📌 설정된 마감 알림 시점 (스마트폰 캘린더 알림 및 푸시 알림에 자동 반영):"),
+                    small_text(
+                        "📌 설정된 마감 알림 시점 (스마트폰 캘린더 알림 및 푸시 알림에 자동 반영):"
+                    ),
                     self.chips_row,
                     ft.Divider(),
                     small_text("⏱️ 알림 시간 공백 (반복 알림 간격):"),
-                    ft.Row([self.lecture_interval_field, self.assignment_interval_field], wrap=True),
+                    ft.Row(
+                        [self.lecture_interval_field, self.assignment_interval_field],
+                        wrap=True,
+                    ),
                 ),
                 section_card(
                     "핸드폰(스마트폰) 알림",
@@ -264,7 +265,6 @@ class SettingsView:
                     ft.Row([self.test_phone_button, self.phone_status_text]),
                 ),
                 section_card(
->>>>>>> b1bdca7 (first_try)
                     "저장 위치",
                     small_text(
                         "받은 자료를 저장할 폴더입니다. 입력하면 바로 저장됩니다."
@@ -276,11 +276,6 @@ class SettingsView:
             scroll=ft.ScrollMode.AUTO,
         )
 
-<<<<<<< HEAD
-=======
-
-
->>>>>>> b1bdca7 (first_try)
     # ---------- 화면 갱신 ----------
 
     def refresh(self) -> None:
@@ -306,8 +301,6 @@ class SettingsView:
         )
         self.delete_session_button.visible = STATE_FILE.exists()
 
-<<<<<<< HEAD
-=======
         # 알림 단위 모드 및 일정 시간 칩 갱신
         self.unit_mode_button.selected = [settings.alert_unit_mode]
         self._update_unit_inputs_visibility(settings.alert_unit_mode)
@@ -318,9 +311,6 @@ class SettingsView:
         self.enable_phone_switch.value = settings.enable_phone_alert
         self.phone_topic_field.value = settings.phone_alert_topic
 
-
-
->>>>>>> b1bdca7 (first_try)
     def is_ready(self) -> bool:
         """바로 자료를 받을 수 있는 상태인지. (아니면 프로그램을 설정 탭에서 시작한다)"""
         if load_settings().login_method == "auto":
@@ -414,8 +404,6 @@ class SettingsView:
             print("로그인 세션을 지웠습니다.")
 
         self.run_job("세션 지우기", delete_session)
-<<<<<<< HEAD
-=======
 
     # ---------- 알림 단위 모드 및 일정 시간 관리 ----------
 
@@ -433,7 +421,7 @@ class SettingsView:
         """단추 클릭으로 단위 모드('hours', 'days', 'both') 변경."""
         sel = self.unit_mode_button.selected
         if isinstance(sel, (list, tuple, set)) and len(sel) > 0:
-            selected = str(list(sel)[0])
+            selected = str(next(iter(sel)))
         else:
             selected = "both"
         settings = load_settings()
@@ -447,14 +435,17 @@ class SettingsView:
         except RuntimeError:
             pass
 
-
     def _render_chips(self, settings: Settings) -> None:
         """등록된 알림 일정 시간 칩들을 렌더링."""
         self.chips_row.controls.clear()
         times = getattr(settings, "custom_alert_times", [])
         if not times:
             self.chips_row.controls.append(
-                ft.Text("등록된 알림 시간이 없습니다. 위에서 시간을 추가하세요.", size=12, color=ft.Colors.OUTLINE)
+                ft.Text(
+                    "등록된 알림 시간이 없습니다. 위에서 시간을 추가하세요.",
+                    size=12,
+                    color=ft.Colors.OUTLINE,
+                )
             )
         else:
             for item in times:
@@ -513,17 +504,23 @@ class SettingsView:
             return
 
         self.add_time_msg.visible = False
-        settings.custom_alert_times.append({
-            "days": days_val,
-            "hours": hours_val,
-            "total_hours": total_hours,
-            "label": label,
-        })
+        settings.custom_alert_times.append(
+            {
+                "days": days_val,
+                "hours": hours_val,
+                "total_hours": total_hours,
+                "label": label,
+            }
+        )
         # 큰 시간부터 순서대로 정렬
-        settings.custom_alert_times.sort(key=lambda t: t.get("total_hours", 0), reverse=True)
+        settings.custom_alert_times.sort(
+            key=lambda t: t.get("total_hours", 0), reverse=True
+        )
         # 최대 알림 기준 시간도 갱신
         settings.lecture_alert_hours = max(settings.lecture_alert_hours, total_hours)
-        settings.assignment_alert_hours = max(settings.assignment_alert_hours, total_hours)
+        settings.assignment_alert_hours = max(
+            settings.assignment_alert_hours, total_hours
+        )
 
         save_settings(settings)
 
@@ -571,7 +568,6 @@ class SettingsView:
             pass
         save_settings(settings)
 
-
     def on_change_phone_settings(self, _: ft.Event) -> None:
         """핸드폰 알림 활성화 여부 및 ntfy 수신 토픽 저장."""
         settings = load_settings()
@@ -596,7 +592,10 @@ class SettingsView:
         success = send_phone_push(
             topic=topic,
             title="🔔 LMS Mate 테스트 알림",
-            message="핸드폰 알림이 정상적으로 연동되었습니다! 마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다.",
+            message=(
+                "핸드폰 알림이 정상적으로 연동되었습니다! "
+                "마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다."
+            ),
         )
         if success:
             self.phone_status_text.value = "✅ 핸드폰으로 테스트 알림이 발송되었습니다!"
@@ -605,5 +604,3 @@ class SettingsView:
             self.phone_status_text.value = "❌ 발송 실패 (인터넷 연결 또는 토픽 확인)"
             self.phone_status_text.color = ft.Colors.ERROR
         self.phone_status_text.update()
-
->>>>>>> b1bdca7 (first_try)
