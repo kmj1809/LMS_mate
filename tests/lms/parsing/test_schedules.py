@@ -50,3 +50,21 @@ def test_event_title_has_no_course_name_and_keyword_only_once() -> None:
     # 공지 제목에 키워드가 있으면 그대로, 없을 때만 키워드를 앞에 붙인다.
     assert same.event_title == "기말고사 시험 안내"
     assert added.event_title == "과제: 공지"
+
+
+def test_decimal_number_is_not_a_date() -> None:
+    # '6.5~8장'을 6월 5일로 읽으면 안 된다.
+    assert extract("과제 분량은 원고지 기준 6.5~8장 정도입니다.", "에세이 과제") == []
+
+
+def test_dotted_date_needs_weekday() -> None:
+    [schedule] = extract("시험은 11.15(금) 10시~12시입니다.", "시험 안내")
+
+    assert schedule.start == "2026-11-15T10:00:00"
+
+
+def test_hour_range_without_first_si_reads_start_hour() -> None:
+    # '9-12시'는 12시가 아니라 9시에 시작한다.
+    [schedule] = extract("-일시: 10월 26일 9-12시", "중간고사 관련")
+
+    assert schedule.start == "2026-10-26T09:00:00"

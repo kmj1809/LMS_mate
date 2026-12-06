@@ -27,7 +27,7 @@ class LmsMateApp:
         # 진행 기록: 모든 작업의 출력이 쌓인다. 화면에는 '자료 받기' 탭에만 보인다.
         self.log_view = ft.ListView(expand=True, spacing=1, auto_scroll=True)
         self.settings_view = SettingsView(self.run_job)
-        self.alerts_view = AlertsView(self.run_job, self.on_screen)
+        self.alerts_view = AlertsView(self.run_job, self.show_progress, self.on_screen)
         # (메뉴 이름, 아이콘, 화면)
         self.tabs = [
             (

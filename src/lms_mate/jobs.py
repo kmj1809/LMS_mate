@@ -1,9 +1,11 @@
-"""화면 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기, 강의 보기)과 오류 메시지 정리.
+"""화면 버튼이 실행하는 작업 중, 여러 단계를 묶은 것 (자료 받기, 강의 보기, 알림 새로고침)과
+오류 메시지 정리.
 
 화면(gui/)과 분리해 두어서, 화면 없이도 테스트·재사용할 수 있다.
 작업 중 사용자에게 보여 줄 문제는 JobError(메시지)로 알리고, 화면이 진행 기록에 적는다.
 """
 
+import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -17,9 +19,14 @@ from playwright.sync_api import Error as PlaywrightError
 
 from lms_mate.alerts import collect_pending_alerts, dispatch_phone_notifications
 from lms_mate.calendar_export import generate_ics_calendar
-from lms_mate.config import STATE_FILE, WATCH_BROWSER_ARGS
+from lms_mate.config import CALENDAR_FILENAME, STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
 from lms_mate.lms.browser import launch_browser, open_context
+from lms_mate.lms.collectors.assignments import (
+    ASSIGNMENTS_DATA_FILENAME,
+    fetch_and_save_assignments,
+)
+from lms_mate.lms.collectors.attendance import DATA_FILENAME
 from lms_mate.lms.collectors.notices import rebuild_all_notice_schedules
 from lms_mate.lms.credentials import Credentials, load_credentials
 from lms_mate.lms.errors import (
@@ -109,7 +116,7 @@ def fetch(
 
     settings = load_settings()
     if settings.auto_calendar_export:
-        cal_file = save_dir / "lms_mate_calendar.ics"
+        cal_file = save_dir / CALENDAR_FILENAME
         cal_count = generate_ics_calendar(save_dir, cal_file, settings)
         print(f"\n📅 캘린더 생성 완료 ({cal_count}개 일정): {cal_file}")
 
@@ -286,6 +293,148 @@ def _check_attendance(
         print(
             "  (학교 서버 반영이 늦을 수 있습니다. 잠시 뒤 '자료 받기'로 다시 확인해 보세요)"
         )
+
+
+def recheck_alerts(
+    save_dir: Path,
+    login_method: LoginMethod,
+    on_progress: ProgressCallback | None = None,
+) -> None:
+    """알림·캘린더 탭에 보이는 강의·과제가 있는 과목만 LMS에서 다시 확인한다. (새로고침)
+
+    - 과제가 보이는 과목: 과제 목록(제출 여부)을 다시 받는다.
+    - 강의가 보이는 과목: 출석 현황을 다시 받는다.
+    - 공지 일정은 공지 글이 바뀌지 않으므로 다시 받지 않는다.
+    끝나면 캘린더(.ics)를 다시 만들고, 목록에서 빠진 항목(제출·출석 확인됨)을 알린다.
+    """
+    settings = load_settings()
+    lectures, assignments, _ = collect_pending_alerts(save_dir, settings)
+    lecture_courses = {item.course_name for item in lectures}
+    assignment_courses = {item.course_name for item in assignments}
+    course_names = sorted(lecture_courses | assignment_courses)
+
+    if not course_names:
+        print("다시 확인할 강의·과제가 없습니다.")
+    else:
+        credentials = _login_credentials(login_method)
+        print(f"보이는 강의·과제가 있는 과목 {len(course_names)}개를 다시 확인합니다.")
+        with sync_playwright() as playwright:
+            browser = launch_browser(playwright)
+            context = open_context(
+                browser, storage_state=STATE_FILE if STATE_FILE.exists() else None
+            )
+            try:
+                if not STATE_FILE.exists() and credentials is not None:
+                    print("저장된 세션이 없어 자동 로그인합니다.")
+                    log_in_with_password(context, credentials)
+                fetcher = LmsFetcher(context, save_dir)
+                for index, course_name in enumerate(course_names):
+                    if on_progress is not None:
+                        on_progress(
+                            index / len(course_names),
+                            f"과목 {index + 1}/{len(course_names)} {course_name}",
+                        )
+                    print(f"[{course_name}]")
+                    recheck = partial(
+                        _recheck_course,
+                        fetcher,
+                        save_dir / course_name,
+                        course_name in lecture_courses,
+                        course_name in assignment_courses,
+                    )
+                    try:
+                        recheck()
+                    except SessionExpiredError:
+                        if credentials is None:
+                            raise JobError(_SESSION_EXPIRED_MESSAGE) from None
+                        print(
+                            "  로그인 세션이 만료되어 자동 로그인 후 다시 확인합니다."
+                        )
+                        log_in_with_password(context, credentials)
+                        recheck()
+                    except PlaywrightError as error:
+                        print(f"  ! 다시 확인하지 못했습니다: {error}")
+            except LoginFailedError as error:
+                raise JobError(
+                    f"{error}\n비밀번호를 바꿨다면 설정에서 계정을 다시 저장하세요."
+                ) from None
+            except BlockedError as error:
+                raise JobError(f"{error}\n잠시 뒤에 다시 시도해 보세요.") from None
+            finally:
+                browser.close()
+
+    if settings.auto_calendar_export:
+        generate_ics_calendar(save_dir, save_dir / CALENDAR_FILENAME, settings)
+
+    # 다시 받은 뒤 목록에서 빠진 항목 = 이번에 제출·출석이 확인된 것
+    new_lectures, new_assignments, _ = collect_pending_alerts(save_dir, settings)
+    still_shown = {
+        (item.course_name, item.title) for item in new_lectures + new_assignments
+    }
+    done = [
+        item
+        for item in lectures + assignments
+        if (item.course_name, item.title) not in still_shown
+    ]
+    if done:
+        print(f"\n목록에서 빠진 항목 {len(done)}개 (제출·출석 확인됨)")
+        for item in done:
+            kind = "과제" if item.item_type == "assignment" else "강의"
+            print(f"  ✔ {kind}: [{item.course_name}] {item.title}")
+    elif course_names:
+        print(
+            "\n바뀐 항목이 없습니다. (학교 서버 반영이 늦을 수 있으니 잠시 뒤 다시 눌러 보세요)"
+        )
+
+
+def _recheck_course(
+    fetcher: LmsFetcher,
+    course_dir: Path,
+    check_lectures: bool,
+    check_assignments: bool,
+) -> None:
+    """과목 하나의 출석 현황·과제 목록 중 필요한 것만 다시 받는다."""
+    course_id, course_labels = _saved_course_info(course_dir)
+    if not course_id:
+        print("  ! 과목 번호를 몰라 건너뜁니다. ('자료 받기'를 해 주세요)")
+        return
+    if check_lectures:
+        fetcher.refresh_attendance(course_id, course_dir, course_labels)
+    if check_assignments:
+        fetch_and_save_assignments(
+            fetcher.client, course_id, _saved_lms_course_name(course_dir), course_dir
+        )
+
+
+def _saved_lms_course_name(course_dir: Path) -> str:
+    """자료 받기가 과제 목록에 적어 둔 LMS 과목 이름. 없으면 폴더 이름.
+
+    새로고침도 자료 받기와 같은 이름을 저장하려고 쓴다. (예: 'C프로그래밍 (DD801_1141)')
+    """
+    try:
+        assignments = json.loads(
+            (course_dir / ASSIGNMENTS_DATA_FILENAME).read_text(encoding="utf-8")
+        )
+        return str(assignments[0]["course_name"])
+    except OSError, ValueError, LookupError:
+        return course_dir.name
+
+
+def _saved_course_info(course_dir: Path) -> tuple[str, list[str]]:
+    """받아 둔 과목 폴더에서 과목 번호와 과목 종류 라벨을 읽는다. 모르면 ('', [])."""
+    for filename in (DATA_FILENAME, ASSIGNMENTS_DATA_FILENAME):
+        try:
+            data = json.loads((course_dir / filename).read_text(encoding="utf-8"))
+        except OSError, ValueError:
+            continue
+        # assignments.json은 과제 목록이라, 첫 과제에 적힌 과목 번호를 쓴다.
+        if isinstance(data, list):
+            data = data[0] if data else {}
+        course_id = str(data.get("course_id") or "")
+        if course_id:
+            labels = [str(label) for label in data.get("course_labels") or []]
+            return course_id, labels
+    return "", []
 
 
 @contextmanager
