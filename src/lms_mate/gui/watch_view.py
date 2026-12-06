@@ -38,7 +38,8 @@ class WatchView:
         self.lectures: list[PendingLecture] = []
 
         self.lecture_list = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO)
-        self.summary_text = small_text("")
+        # '볼 영상' 제목 옆에 붙는 남은 개수·합친 길이
+        self.count_text = small_text("")
         self.start_button = ft.FilledButton(
             content="강의 보기 시작", icon=ft.Icons.PLAY_ARROW, on_click=self.on_start
         )
@@ -59,7 +60,6 @@ class WatchView:
                 "출석이 인정됐는지 진행 기록에 알려 줍니다."
             ),
             ft.Row([self.start_button, self.stop_button]),
-            self.summary_text,
         )
         list_box = ft.Container(
             self.lecture_list,
@@ -71,7 +71,12 @@ class WatchView:
         self.content = ft.Column(
             [
                 watch_card,
-                ft.Text("볼 영상", size=12, weight=ft.FontWeight.BOLD),
+                ft.Row(
+                    [
+                        ft.Text("볼 영상", size=12, weight=ft.FontWeight.BOLD),
+                        self.count_text,
+                    ]
+                ),
                 list_box,
             ],
             expand=True,
@@ -87,19 +92,24 @@ class WatchView:
             for lecture in list_unwatched_lectures(save_dir, datetime.now())
             if lecture.viewer_url not in self.watched
         ]
-        self.lecture_list.controls = [lecture_row(lecture) for lecture in self.lectures]
-
-        total = sum(lecture.length_seconds or 0 for lecture in self.lectures)
         if self.lectures:
-            self.summary_text.value = (
-                f"볼 영상 {len(self.lectures)}개, 모두 합쳐 약 {format_clock(total)}"
-            )
+            self.lecture_list.controls = [
+                lecture_row(lecture) for lecture in self.lectures
+            ]
         else:
-            self.summary_text.value = (
-                "지금 볼 영상이 없습니다. (출석 X이고 아직 기간 안인 영상만 보입니다)"
-            )
+            # 볼 영상이 없으면 빈 상자 대신 상자 안에 안내를 적는다.
+            self.lecture_list.controls = [
+                small_text(
+                    "지금 볼 영상이 없습니다. (출석 X이고 아직 기간 안인 영상만 보입니다)"
+                )
+            ]
+
+        self.count_text.value = f"{len(self.lectures)}개 남음"
+        if self.lectures:
+            total = sum(lecture.length_seconds or 0 for lecture in self.lectures)
+            self.count_text.value += f" · 모두 합쳐 약 {format_clock(total)}"
         if self.watched:
-            self.summary_text.value += (
+            self.count_text.value += (
                 f" · 이번에 끝까지 본 영상 {len(self.watched)}개는 목록에서 뺐습니다"
             )
         self.stop_button.visible = self.running

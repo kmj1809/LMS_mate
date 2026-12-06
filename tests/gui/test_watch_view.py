@@ -51,7 +51,7 @@ def test_watched_lecture_leaves_list_right_away(
 
     view.refresh()
     assert [lecture.title for lecture in view.lectures] == ["첫 영상", "둘째 영상"]
-    assert "볼 영상 2개" in view.summary_text.value
+    assert view.count_text.value.startswith("2개 남음")
     # 다 본 뒤 출석을 다시 받을 때 쓸 과목 번호·라벨도 같이 읽는다
     assert view.lectures[0].course_id == "63232"
     assert view.lectures[0].course_labels == ["교과", "학부"]
@@ -59,4 +59,24 @@ def test_watched_lecture_leaves_list_right_away(
     # 영상 하나를 끝까지 보면(on_watched) 작업이 끝나기 전에 바로 목록에서 빠진다
     view.on_watched(view.lectures[0])
     assert [lecture.title for lecture in view.lectures] == ["둘째 영상"]
-    assert "이번에 끝까지 본 영상 1개" in view.summary_text.value
+    assert view.count_text.value.startswith("1개 남음")
+    assert "이번에 끝까지 본 영상 1개" in view.count_text.value
+
+
+def test_no_lectures_message_is_inside_list_box(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        watch_view, "load_settings", lambda: Settings(save_dir=str(tmp_path))
+    )
+    view = WatchView(
+        run_job=lambda title, job: None,
+        show_progress=lambda f, t: None,
+        on_screen=lambda change: change(),
+    )
+
+    view.refresh()
+
+    [message] = view.lecture_list.controls
+    assert "지금 볼 영상이 없습니다" in message.value
+    assert view.count_text.value == "0개 남음"
