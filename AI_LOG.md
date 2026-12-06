@@ -275,3 +275,8 @@
 - 요청: main(0.10.1, 병합 충돌 해결본)을 feat/folder-and-watch-refresh(0.11.0)에 병합하고 0.12.0으로 커밋
 - 변경: feat/folder-and-watch-refresh에서 origin/main 병합. 충돌 4개 해결: AI_LOG.md(양쪽 기록을 날짜순으로 모두 남김), jobs.py import(list_unwatched_lectures와 load_settings 둘 다), pyproject.toml·uv.lock 버전(0.11.0으로 맞춘 뒤 uv version --bump minor로 0.12.0). app.py(강의 보기 on_screen 전달 + 알림·캘린더 탭), fetcher.py(refresh_attendance + 과제 현황 단계), plan.md는 자동 병합. 병합 전에 main 새 코드가 0.11.0에서 바뀐 jobs.watch(save_dir 인자)·PendingLecture 필드를 쓰지 않는 것 확인
 - 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). uv run lms-mate로 창이 15초 동안 오류 없이 뜨는 것 확인 (탭 전환·실제 LMS 동작은 직접 확인 못 함)
+
+### 2026-12-07 06:09
+- 요청: 알림·캘린더 탭이 회색으로 아무것도 안 보이는 문제 고치고 0.12.1로 커밋
+- 변경: gui/alerts_view.py 머리글 Row(wrap=True)에서 ft.Container(expand=True) 한 줄 삭제. 줄바꿈 Row 안의 expand 칸은 Flutter가 배치하지 못해 탭 전체가 회색 박스로 그려졌음 (alignment=SPACE_BETWEEN이 이미 버튼을 벌려 줘서 빈 칸이 필요 없음). uv version --bump patch로 0.12.0 → 0.12.1
+- 확인: uv run ruff format .(58개 변경 없음), uv run ruff check .(통과), uv run pytest(72개 통과). scratchpad 예제로 wrap Row + expand 칸이면 회색, 빼면 정상인 것을 창 캡처로 비교. 실제 앱을 알림·캘린더 탭으로 띄워 캡처: 머리글 버튼과 강의·과제·공지 카드가 정상으로 보임 (핸드폰 알림 보내기·캘린더 열기 버튼은 눌러 보지 않음)

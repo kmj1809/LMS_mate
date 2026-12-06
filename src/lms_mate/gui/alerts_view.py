@@ -59,7 +59,6 @@ class AlertsView:
                 ft.Row(
                     [
                         ft.Text("알림 및 캘린더", size=20, weight=ft.FontWeight.BOLD),
-                        ft.Container(expand=True),
                         self.send_phone_button,
                         self.open_calendar_button,
                         self.refresh_button,
