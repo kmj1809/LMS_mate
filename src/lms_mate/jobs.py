@@ -17,7 +17,11 @@ from keyring.errors import KeyringError
 from playwright.sync_api import BrowserContext, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from lms_mate.alerts import collect_pending_alerts, dispatch_phone_notifications
+from lms_mate.alerts import (
+    collect_pending_alerts,
+    dispatch_phone_notifications,
+    sync_phone_reminders,
+)
 from lms_mate.calendar_export import generate_ics_calendar
 from lms_mate.config import CALENDAR_FILENAME, STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
@@ -141,6 +145,8 @@ def fetch(
     if settings.enable_phone_alert and settings.phone_alert_topic:
         _, msg = dispatch_phone_notifications(save_dir, settings)
         print(f"핸드폰 알림: {msg}")
+    # 마감 전 알림을 ntfy.sh에 미리 예약 (PC가 꺼져 있어도 울림). 꺼져 있으면 예약 취소
+    print(sync_phone_reminders(save_dir, settings))
 
     print(f"\n완료: {save_dir}")
 
@@ -384,6 +390,9 @@ def recheck_alerts(
 
     if settings.auto_calendar_export:
         generate_ics_calendar(save_dir, save_dir / CALENDAR_FILENAME, settings)
+
+    # 제출·출석이 확인된 항목의 예약 알림은 취소된다.
+    print(sync_phone_reminders(save_dir, settings))
 
     # 다시 받은 뒤 목록에서 빠진 항목 = 이번에 제출·출석이 확인된 것
     new_lectures, new_assignments, _ = collect_pending_alerts(save_dir, settings)

@@ -328,3 +328,32 @@
 - 변경: saved_courses.py: PendingLecture에 expired 추가, list_unwatched_lectures(…, include_expired=False)가 True면 기간 안 영상(마감 순) 뒤에 기간이 지난 출석 X 영상(마감 순, expired=True)을 붙임. 기본 동작은 그대로(기간 안만). _pending_lecture → _unattended_lecture(기간 판단은 호출하는 쪽에서). gui/watch_view.py: 기간 지난 영상까지 읽어 맨 아래에 회색 글씨(ft.Colors.OUTLINE)와 '출석 기간 지남 MM-DD HH:MM'로 표시, '강의 보기 시작' 옆에 '모든 영상 시청 (기간 지난 영상 포함)' 체크박스(작업 중 막음), lectures_to_watch()가 체크 안 하면 기간 지난 영상을 뺌, 기간 안 영상이 없는데 체크 없이 시작하면 빨간 안내만 하고 시작 안 함, 개수 옆에 '출석 기간 지난 영상 N개', 기간 안 영상이 없으면 상자 맨 위에 '지금 출석 기간 안인 영상이 없습니다.'. 설명에 한 줄 추가. jobs.py: _check_attendance가 기간 안 영상만 출석을 다시 받아 세고, 기간 지난 영상은 '봤지만 출석에 반영 안 됨'만 알림(기간 지난 영상만 봤으면 브라우저 작업 없이 끝). watch의 영상별 출력에 '출석 기간 지남' 표시. 테스트 4개 추가(saved_courses 1, watch_view 2, jobs 1). uv version --bump minor --no-sync로 0.13.2 → 0.14.0
 - 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(88개 통과). 실제 앱을 강의 보기 탭으로 띄워 캡처: 기간 안 영상 0개, 기간 지난 영상 12개가 회색·'출석 기간 지남'으로 보이고, 체크박스가 시작 버튼 옆에 있음. 기간 지난 영상을 실제로 재생해 보지는 않음 (LMS가 기간이 지난 영상 재생을 막는지는 확인 못 함)
 - 결정: 기간이 지난 영상은 기본으로 보지 않고 '모든 영상 시청'을 체크했을 때만 기간 안 영상 다음에 본다 (봐도 출석에 반영되지 않으므로)
+
+### 2026-12-08 01:40
+- 요청: 핸드폰 알림(ntfy.sh)의 세 가지 문제 해결. ① PC가 켜져 있을 때만 알림이 감 ② 한글 제목을 헤더로 보내 깨질 수 있음 ③ 토픽이 공개라 짐작하기 쉬우면 남이 봄. 토픽은 기본 무작위 + QR로 쉽게 구독하고, 설정에서 직접 바꿀 수도 있게
+- 변경: 새 ntfy.py: send_phone_push(JSON으로 https://ntfy.sh에 POST, priority 4, deliver_at·sequence_id로 예약), cancel_phone_push(DELETE /토픽/sequence_id), make_random_topic(lms-mate-+소문자·숫자 12자), topic_problem(쓸 수 없는 글자는 거부, 12자 미만은 경고), subscribe_link(ntfy://ntfy.sh/토픽), qr_png(segno). alerts.py: send_phone_push를 ntfy.py로 옮김, collect_pending_alerts에 max_ahead 추가, plan_phone_reminders(설정의 알림 시점마다 3일 안에 울릴 '마감 N시간 전' 알림, 최대 60개)와 sync_phone_reminders(~/.lms_mate/phone_schedule.json에 예약 기록. 새 예약 보내기, 필요 없어진 예약 취소, 토픽이 바뀌면 예전 토픽 예약 전부 취소 후 새 토픽으로, 알림이 꺼지면 모두 취소, 이미 울린 예약은 기록에서만 뺌). jobs.py: 자료 받기 끝과 새로고침 끝에 sync_phone_reminders. gui/alerts_view.py: '핸드폰 알림 보내기'에서도 예약 맞춤. gui/settings_view.py: 토픽이 비어 있으면 무작위 토픽을 만들어 저장, QR·앱 링크 표시, '새 무작위 토픽'·'토픽 복사' 버튼, 토픽 입력은 검사 후 쓸 수 있을 때만 저장, 알림 켜기·끄기 때 예약 맞춤. README 핸드폰 알림 안내 갱신. 테스트 tests/test_ntfy.py(6개), tests/test_phone_reminders.py(6개). 의존성 segno 추가
+- 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(100개 통과). 설정 탭 객체를 만들어 QR PNG·링크 생성 확인. 개인 정보 없는 임시 무작위 토픽으로 실제 ntfy.sh에 보내 봄: 한글 제목 예약 메시지가 정한 시각으로 예약되고, 취소하면 message_delete로 지워짐. 앱 창을 띄워 화면을 보지는 않았고, 핸드폰(아이폰)으로 QR을 찍어 보는 것은 사용자가 할 예정
+- 결정: QR 라이브러리는 segno(의존성 없음, PNG 바로 생성). QR 내용은 ntfy:// 앱 링크(안드로이드는 찍으면 바로 구독, 아이폰은 사용자가 찍어 확인 예정. 안 되면 토픽 복사로 대신). 알림 서비스는 ntfy.sh 유지
+
+### 2026-12-08 01:47
+- 요청: 맥에서 앱이 실행되지 않는 문제 확인, flet-desktop을 의존성에 추가
+- 변경: 원인은 segno를 넣을 때 실행한 uv add가 잠금 파일에 없던 flet-desktop(Flet이 처음 실행할 때 스스로 설치하던 창 패키지)을 지운 것. Flet이 pip로 다시 설치하려다 uv 가상환경에 pip가 없어 실패함 (~/.lms_mate/gui.log). uv pip install flet-desktop==1.1.0으로 먼저 되살린 뒤, pyproject.toml의 flet>=1.1.0을 flet[desktop]>=1.1.0으로 바꿈 (uv.lock에 flet-desktop 추가)
+- 확인: LMS_Mate.app을 열어 Flet 창 프로세스가 뜬 것 확인. uv sync 후에도 flet-desktop 1.1.0이 남아 있음. uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(100개 통과)
+- 결정: flet은 flet[desktop]으로 적는다 (창 패키지가 uv sync·uv add 때 지워지지 않고, flet과 버전이 같이 맞춰지게)
+
+### 2026-12-08 01:50
+- 요청: 아이폰은 ntfy:// QR이 안 열리고 안드로이드는 됨. QR을 안드로이드용·아이폰용으로 나눠 QR 화면에서 단추로 바꾸기, QR은 처음부터 보이지 않고 'QR 보기'를 눌러야 보이기, 토픽은 비밀번호처럼 기본으로 가리고 보기 단추로 보이기
+- 변경: ntfy.py에 web_link(https://ntfy.sh/토픽) 추가. gui/settings_view.py: 토픽 칸을 password=True·can_reveal_password=True로 가림, 'QR 보기'↔'QR 숨기기' 단추로 QR 상자(qr_box, 기본 숨김)를 보이고 숨김, QR 상자 안 안드로이드/아이폰 SegmentedButton(안드로이드: ntfy:// 앱 링크, 아이폰: 웹 주소)과 종류별 안내 문구, 토픽 복사 결과 문구에서 토픽을 뺌. alerts.py: 핸드폰 알림 결과 문구에서 토픽을 뺌. README 안내 갱신. 테스트 1개 추가(web_link)
+- 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(101개 통과). 설정 탭 객체로 QR 상자 기본 숨김, 토픽 칸 가림, 아이폰 선택 시 웹 주소·안내로 바뀌는 것 확인. 앱을 다시 켜 실행 확인(화면 캡처는 안 함). 아이폰에서 웹 주소 QR을 찍어 보는 것은 아직 안 함
+- 결정: 아이폰 QR은 ntfy 웹 주소(https://ntfy.sh/토픽)로 한다 (아이폰 ntfy 앱이 ntfy:// 링크를 열지 못함, 사용자가 확인)
+
+### 2026-12-08 01:57
+- 요청: '새 무작위 토픽'이 바로 바뀌면 핸드폰에서 다시 구독해야 하니 확인 창 띄우기, '토픽 복사'와 '새 무작위 토픽' 위치 바꾸기, 아이폰 QR로 연 화면에서 테스트 알림으로 토픽을 복사할 수 있게 하기
+- 변경: gui/settings_view.py: '새 무작위 토픽'은 AlertDialog로 묻고 '새로 만들기'를 눌러야 바뀜, 바꾸면 sync_phone_reminders로 예약을 새 토픽으로 옮김. 단추 순서 QR 보기 → 토픽 복사 → 새 무작위 토픽. 아이폰용 QR을 열 때(또는 아이폰으로 바꿀 때) 토픽마다 한 번 'LMS Mate 구독용 토픽' 알림을 복사 버튼과 함께 보냄, '토픽 알림 다시 보내기' 단추(아이폰일 때만). 아이폰 안내 문구 갱신. ntfy.py: send_phone_push에 copy_text(ntfy copy 액션 버튼) 추가. README 갱신. 테스트 1개 추가
+- 확인: uv run ruff format .(1개 정리), uv run ruff check .(통과), uv run pytest(102개 통과). 임시 무작위 토픽으로 ntfy.sh에 copy 액션을 보내 보니 받아 주고 poll 결과에 액션이 남음. ntfy 웹 앱 소스(GitHub)로 처음 연 토픽은 서버에 남은 알림을 불러오고 copy 액션을 복사 단추로 보여 줌을 확인. 앱 다시 켜 실행 확인. 확인 창과 아이폰 웹 화면은 직접 눈으로 보지 않음
+
+### 2026-12-08 02:00
+- 요청: 핸드폰 알림 개선 작업 커밋
+- 변경: uv version --bump minor로 0.14.0 → 0.15.0, feat/ntfy-push-upgrade 브랜치에 커밋 (푸시는 안 함)
+- 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(102개 통과)
+
