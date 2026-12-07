@@ -1,16 +1,21 @@
-"""'설정' 탭. 지금은 로그인 설정만 있다. (다른 설정은 카드를 하나씩 추가)
+"""'설정' 탭. 로그인, 알림 시점, 핸드폰 알림, 저장 위치 카드가 있다.
 
 로그인 방식
 - 자동 로그인(기본): 아이디·비밀번호를 운영체제 보관함에 저장해 두고 프로그램이 로그인한다.
 - 직접 로그인: 비밀번호를 저장하지 않고, 사용자가 브라우저에서 로그인한 세션(쿠키)만 쓴다.
   직접 로그인으로 바꾸면 저장해 둔 비밀번호를 지운다.
+
+핸드폰 알림
+- 토픽은 처음에 무작위로 만들어 두고, 사용자가 직접 바꿀 수도 있다.
+- 토픽을 아는 사람은 알림을 볼 수 있으므로 토픽 칸은 비밀번호처럼 가려 두고, QR도 'QR 보기'를 눌러야 보인다.
+- QR은 안드로이드용(ntfy:// 앱 링크, 찍으면 바로 구독)과 아이폰용(웹 주소)을 단추로 바꾼다.
 """
 
 import threading
 
 import flet as ft
 
-from lms_mate.alerts import send_phone_push
+from lms_mate.alerts import sync_phone_reminders
 from lms_mate.config import DEFAULT_SAVE_DIR, STATE_FILE
 from lms_mate.gui.widgets import (
     RunJob,
@@ -25,6 +30,30 @@ from lms_mate.lms.credentials import (
     auto_login_username,
     delete_credentials,
 )
+from lms_mate.ntfy import (
+    make_random_topic,
+    qr_png,
+    send_phone_push,
+    subscribe_link,
+    topic_problem,
+    web_link,
+)
+
+# QR 화면의 핸드폰 종류별 안내
+_QR_GUIDES = {
+    "android": (
+        "1. 핸드폰에 'ntfy' 앱을 설치합니다.\n"
+        "2. 핸드폰 카메라로 왼쪽 QR을 찍으면 ntfy 앱에서 바로 구독됩니다."
+    ),
+    "iphone": (
+        "1. 아이폰에 'ntfy' 앱을 설치합니다.\n"
+        "2. 카메라로 왼쪽 QR을 찍으면 사파리에서 ntfy 웹 화면이 열립니다.\n"
+        "3. 웹 화면의 '구독용 토픽' 알림에서 '복사' 버튼을 누릅니다.\n"
+        "4. ntfy 앱의 + 버튼을 눌러 붙여 넣고 구독합니다.\n"
+        "알림이 안 보이면 '토픽 알림 다시 보내기'를 누르세요. "
+        "맥과 같은 Apple ID라면 '토픽 복사'를 누른 뒤 아이폰에서 바로 붙여 넣어도 됩니다."
+    ),
+}
 from lms_mate.settings import Settings, load_settings, save_settings
 
 
@@ -192,11 +221,74 @@ class SettingsView:
             label="핸드폰 알림 활성화",
             on_change=self.on_change_phone_settings,
         )
+        # 토픽을 아는 사람은 알림을 볼 수 있으므로 비밀번호처럼 가리고, 눈 단추로 보게 한다.
         self.phone_topic_field = ft.TextField(
             label="핸드폰 수신 토픽 (ntfy.sh)",
             expand=True,
-            helper="스마트폰에 'ntfy' 앱을 설치하고 동일한 토픽 이름을 구독하면 실시간 팝업 알림을 받습니다.",
-            on_change=self.on_change_phone_settings,
+            password=True,
+            can_reveal_password=True,
+            helper="토픽을 아는 사람은 누구나 알림을 볼 수 있습니다. 무작위 토픽을 추천합니다.",
+            on_change=self.on_change_phone_topic,
+        )
+        self.new_topic_button = ft.Button(
+            content="새 무작위 토픽",
+            icon=ft.Icons.AUTORENEW,
+            on_click=self.on_new_topic,
+        )
+        self.copy_topic_button = ft.Button(
+            content="토픽 복사",
+            icon=ft.Icons.COPY,
+            on_click=self.on_copy_topic,
+        )
+        # 핸드폰으로 찍어 이 토픽을 구독하는 QR 코드. 'QR 보기'를 눌러야 보인다.
+        self.show_qr_button = ft.Button(
+            content="QR 보기", icon=ft.Icons.QR_CODE, on_click=self.on_toggle_qr
+        )
+        self.qr_phone_button = ft.SegmentedButton(
+            segments=[
+                ft.Segment(
+                    value="android", label=ft.Text("안드로이드"), icon=ft.Icons.ANDROID
+                ),
+                ft.Segment(
+                    value="iphone",
+                    label=ft.Text("아이폰"),
+                    icon=ft.Icons.PHONE_IPHONE,
+                ),
+            ],
+            selected=["android"],
+            on_change=self.on_change_qr_phone,
+        )
+        self.topic_qr = ft.Image(src=qr_png("lms-mate"), width=180)
+        self.qr_guide_text = small_text(_QR_GUIDES["android"])
+        self.topic_link_text = ft.Text(size=12, selectable=True)
+        # 아이폰용: QR로 연 웹 화면에서 토픽을 복사할 수 있게 토픽을 알림으로 보낸다.
+        self.resend_topic_button = ft.Button(
+            content="토픽 알림 다시 보내기",
+            icon=ft.Icons.SEND,
+            visible=False,
+            on_click=lambda _: self._send_topic_notice(force=True),
+        )
+        # 이번에 켠 동안 '구독용 토픽' 알림을 이미 보낸 토픽 (QR을 열 때마다 또 보내지 않게)
+        self._topic_notice_sent: set[str] = set()
+        self.qr_box = ft.Column(
+            [
+                ft.Row([self.qr_phone_button], wrap=True),
+                ft.Row(
+                    [
+                        self.topic_qr,
+                        ft.Column(
+                            [
+                                self.qr_guide_text,
+                                self.topic_link_text,
+                                self.resend_topic_button,
+                            ],
+                            expand=True,
+                        ),
+                    ],
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                ),
+            ],
+            visible=False,
         )
         self.test_phone_button = ft.FilledButton(
             content="핸드폰 테스트 알림 보내기",
@@ -213,6 +305,7 @@ class SettingsView:
             self.delete_session_button,
             self.add_time_button,
             self.test_phone_button,
+            self.enable_phone_switch,
         ]
 
         self.content = ft.Column(
@@ -258,10 +351,22 @@ class SettingsView:
                 section_card(
                     "핸드폰(스마트폰) 알림",
                     small_text(
-                        "핸드폰으로 마감 임박 강의와 미제출 과제 알림을 즉시 수신합니다."
+                        "마감이 다가오는 강의와 미제출 과제를 핸드폰 알림으로 받습니다.\n"
+                        "'자료 받기'나 알림 탭의 새로고침이 끝날 때 위의 알림 시점마다 "
+                        "알림을 ntfy.sh에 미리 예약해 두어서, PC가 꺼져 있어도 제시간에 울립니다. "
+                        "(3일보다 먼 알림은 다음 실행 때 예약합니다)"
                     ),
                     self.enable_phone_switch,
                     ft.Row([self.phone_topic_field]),
+                    ft.Row(
+                        [
+                            self.show_qr_button,
+                            self.copy_topic_button,
+                            self.new_topic_button,
+                        ],
+                        wrap=True,
+                    ),
+                    self.qr_box,
                     ft.Row([self.test_phone_button, self.phone_status_text]),
                 ),
                 section_card(
@@ -309,7 +414,12 @@ class SettingsView:
         self.lecture_interval_field.value = str(settings.lecture_interval_hours)
         self.assignment_interval_field.value = str(settings.assignment_interval_hours)
         self.enable_phone_switch.value = settings.enable_phone_alert
+        if not settings.phone_alert_topic:
+            # 처음에는 짐작할 수 없는 무작위 토픽을 만들어 둔다. (사용자가 바꿀 수 있음)
+            settings.phone_alert_topic = make_random_topic()
+            save_settings(settings)
         self.phone_topic_field.value = settings.phone_alert_topic
+        self._show_topic(settings.phone_alert_topic)
 
     def is_ready(self) -> bool:
         """바로 자료를 받을 수 있는 상태인지. (아니면 프로그램을 설정 탭에서 시작한다)"""
@@ -569,11 +679,140 @@ class SettingsView:
         save_settings(settings)
 
     def on_change_phone_settings(self, _: ft.Event) -> None:
-        """핸드폰 알림 활성화 여부 및 ntfy 수신 토픽 저장."""
+        """핸드폰 알림 켜기·끄기 저장. 예약해 둔 알림도 바로 맞춘다. (끄면 모두 취소)"""
         settings = load_settings()
         settings.enable_phone_alert = bool(self.enable_phone_switch.value)
-        settings.phone_alert_topic = (self.phone_topic_field.value or "").strip()
         save_settings(settings)
+        self.run_job(
+            "핸드폰 예약 알림 맞추기",
+            lambda: print(sync_phone_reminders(settings.save_path(), settings)),
+        )
+
+    def on_change_phone_topic(self, _: ft.Event) -> None:
+        """입력한 토픽을 검사해서 쓸 수 있으면 저장하고 QR을 바꾼다.
+
+        쓸 수 없는 토픽(빈 칸, 쓸 수 없는 글자)은 저장하지 않는다. (예전 토픽 유지)
+        예전 토픽의 예약 알림은 다음 '자료 받기'·새로고침 때 취소하고 새 토픽으로 다시 예약한다.
+        """
+        topic = (self.phone_topic_field.value or "").strip()
+        problem, unusable = topic_problem(topic)
+        self.phone_topic_field.error = problem or None
+        if not unusable:
+            settings = load_settings()
+            settings.phone_alert_topic = topic
+            save_settings(settings)
+            self._show_topic(topic)
+        self.content.update()
+
+    def on_new_topic(self, _: ft.Event) -> None:
+        """새 무작위 토픽으로 바꿀지 먼저 묻는다. (바꾸면 핸드폰에서 다시 구독해야 함)"""
+        dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("토픽을 새로 만들까요?"),
+            content=ft.Text(
+                "토픽을 바꾸면 지금 구독한 핸드폰에는 더 이상 알림이 오지 않습니다.\n"
+                "바꾼 뒤 'QR 보기'로 핸드폰에서 다시 구독해야 합니다.\n"
+                "예약해 둔 마감 알림도 새 토픽으로 옮깁니다."
+            ),
+            actions=[
+                ft.TextButton(
+                    content="취소", on_click=lambda _: self.content.page.pop_dialog()
+                ),
+                ft.FilledButton(
+                    content="새로 만들기", on_click=self._confirm_new_topic
+                ),
+            ],
+        )
+        self.content.page.show_dialog(dialog)
+
+    def _confirm_new_topic(self, _: ft.Event) -> None:
+        self.content.page.pop_dialog()
+        topic = make_random_topic()
+        settings = load_settings()
+        settings.phone_alert_topic = topic
+        save_settings(settings)
+        self.phone_topic_field.value = topic
+        self.phone_topic_field.error = None
+        self._show_topic(topic)
+        self._set_phone_status(
+            "새 토픽을 만들었습니다. 'QR 보기'로 핸드폰에서 다시 구독하세요.",
+            ft.Colors.PRIMARY,
+        )
+        self.content.update()
+        # 예전 토픽에 예약해 둔 알림을 취소하고 새 토픽으로 다시 예약한다.
+        self.run_job(
+            "예약 알림을 새 토픽으로 옮기기",
+            lambda: print(sync_phone_reminders(settings.save_path(), settings)),
+        )
+
+    async def on_copy_topic(self, _: ft.Event) -> None:
+        topic = load_settings().phone_alert_topic
+        await ft.Clipboard().set(topic)
+        self._set_phone_status("토픽을 복사했습니다.", ft.Colors.PRIMARY)
+        self.phone_status_text.update()
+
+    def on_toggle_qr(self, _: ft.Event) -> None:
+        """QR 보기 ↔ 숨기기."""
+        self.qr_box.visible = not self.qr_box.visible
+        self.show_qr_button.content = "QR 숨기기" if self.qr_box.visible else "QR 보기"
+        self.content.update()
+        if self.qr_box.visible:
+            self._send_topic_notice()
+
+    def on_change_qr_phone(self, _: ft.Event) -> None:
+        """QR을 안드로이드용 ↔ 아이폰용으로 바꾼다."""
+        self._show_topic(load_settings().phone_alert_topic)
+        self.content.update()
+        self._send_topic_notice()
+
+    def _send_topic_notice(self, force: bool = False) -> None:
+        """아이폰용 QR을 볼 때, 토픽을 알림으로 보내 둔다.
+
+        아이폰은 QR을 찍으면 ntfy 웹 화면이 열리는데, 거기 이 알림이 보여서
+        토픽을 바로 복사할 수 있다. (ntfy.sh는 보낸 알림을 12시간 보관)
+        같은 토픽으로는 한 번만 보낸다. force=True면 다시 보낸다.
+        """
+        topic = load_settings().phone_alert_topic
+        if self._qr_phone() != "iphone" or not self.qr_box.visible:
+            return
+        if topic in self._topic_notice_sent and not force:
+            return
+        sent = send_phone_push(
+            topic,
+            "LMS Mate 구독용 토픽",
+            f"'복사'를 눌러 ntfy 앱의 + 버튼에 붙여 넣으세요.\n\n{topic}",
+            copy_text=topic,
+        )
+        if sent:
+            self._topic_notice_sent.add(topic)
+            self._set_phone_status(
+                "아이폰에서 QR을 찍으면 '구독용 토픽' 알림이 보입니다.",
+                ft.Colors.PRIMARY,
+            )
+        else:
+            self._set_phone_status(
+                "구독용 토픽 알림을 보내지 못했습니다 (인터넷 연결 확인)",
+                ft.Colors.ERROR,
+            )
+        self.phone_status_text.update()
+
+    def _qr_phone(self) -> str:
+        """QR 화면에서 고른 핸드폰 종류. ('android' 또는 'iphone')"""
+        selected = self.qr_phone_button.selected
+        return "iphone" if selected and "iphone" in selected else "android"
+
+    def _show_topic(self, topic: str) -> None:
+        """QR 코드·안내·링크 글자를 토픽과 고른 핸드폰 종류에 맞춘다."""
+        phone = self._qr_phone()
+        link = web_link(topic) if phone == "iphone" else subscribe_link(topic)
+        self.topic_qr.src = qr_png(link)
+        self.qr_guide_text.value = _QR_GUIDES[phone]
+        self.topic_link_text.value = link
+        self.resend_topic_button.visible = phone == "iphone"
+
+    def _set_phone_status(self, message: str, color: str) -> None:
+        self.phone_status_text.value = message
+        self.phone_status_text.color = color
 
     def on_test_phone_alert(self, _: ft.Event) -> None:
         """핸드폰 테스트 알림 전송."""

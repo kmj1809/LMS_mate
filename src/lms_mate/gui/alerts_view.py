@@ -12,6 +12,7 @@ from lms_mate.alerts import (
     AlertItem,
     collect_pending_alerts,
     dispatch_phone_notifications,
+    sync_phone_reminders,
 )
 from lms_mate.calendar_export import generate_ics_calendar
 from lms_mate.config import CALENDAR_FILENAME
@@ -282,6 +283,8 @@ class AlertsView:
                 settings.save_path(), settings, force=True
             )
             print(msg)
+            # 마감 전 알림 예약도 지금 자료에 맞춘다.
+            print(sync_phone_reminders(settings.save_path(), settings))
             self._set_status(
                 msg,
                 ft.Colors.PRIMARY if count > 0 else ft.Colors.OUTLINE,

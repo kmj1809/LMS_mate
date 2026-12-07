@@ -5,11 +5,11 @@
 - 3. 사용자가 지정한 시간 공백(간격) 및 마감 전 기준 시간 적용
 - 4. 공지사항 일정 알림
 - 5. 핸드폰(스마트폰) 푸시 알림(ntfy.sh) 전송
+- 6. 마감 전 알림을 ntfy.sh 서버에 미리 예약 (PC가 꺼져 있어도 제시간에 울림)
 """
 
+import hashlib
 import json
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -18,10 +18,20 @@ from typing import Literal
 from lms_mate.config import NOTICES_SCHEDULES_FILENAME
 from lms_mate.lms.collectors.assignments import ASSIGNMENTS_DATA_FILENAME
 from lms_mate.lms.collectors.attendance import DATA_FILENAME
+from lms_mate.ntfy import (
+    MAX_DELAY_SECONDS,
+    MIN_DELAY_SECONDS,
+    cancel_phone_push,
+    send_phone_push,
+)
 from lms_mate.settings import Settings
 
 # 마지막 알림 발송 시각 기록 파일 (시간 공백 유지용)
 ALERT_STATE_FILE = Path.home() / ".lms_mate" / "alert_state.json"
+# ntfy.sh에 예약해 둔 알림 목록 (취소·중복 방지용)
+PHONE_SCHEDULE_FILE = Path.home() / ".lms_mate" / "phone_schedule.json"
+# 한 번에 예약해 둘 알림 수의 상한 (ntfy.sh 하루 250건 제한 안쪽으로)
+MAX_SCHEDULED_REMINDERS = 60
 
 
 @dataclass
@@ -61,10 +71,12 @@ def collect_pending_alerts(
     save_dir: Path,
     settings: Settings,
     now: datetime | None = None,
+    max_ahead: timedelta | None = None,
 ) -> tuple[list[AlertItem], list[AlertItem], list[AlertItem]]:
     """모든 과목에서 마감 임박 동영상 강의, 미제출 과제, 공지 일정을 수집하여 반환한다.
 
     모든 항목은 마감이 얼마 남지 않은 순서(우선순위 순)로 정렬된다.
+    max_ahead를 주면 설정의 알림 기준 시간 대신 '지금부터 이 시간 안에 마감'인 강의·과제를 모은다.
     반환: (마감 임박 강의 리스트, 미제출 과제 리스트, 공지 일정 리스트)
     """
     if now is None:
@@ -88,6 +100,8 @@ def collect_pending_alerts(
     assignment_limit = timedelta(
         hours=max(settings.assignment_alert_hours, custom_max_hours)
     )
+    if max_ahead is not None:
+        lecture_limit = assignment_limit = max_ahead
 
     course_dirs = [
         p for p in save_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
@@ -229,33 +243,6 @@ def record_phone_alert_sent(item_type: str, now: datetime) -> None:
     ALERT_STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
-def send_phone_push(topic: str, title: str, message: str, click_url: str = "") -> bool:
-    """ntfy.sh를 통해 스마트폰 푸시 알림을 즉시 전송한다.
-
-    회원가입 없이 스마트폰 ntfy 앱에서 topic만 추가하면 즉시 팝업 알림이 울립니다.
-    """
-    if not topic or not topic.strip():
-        return False
-
-    url = f"https://ntfy.sh/{topic.strip()}"
-    headers = {
-        "Title": title.encode("utf-8"),
-        "Priority": "high",
-        "Tags": "warning,bell",
-    }
-    if click_url:
-        headers["Click"] = click_url
-
-    data = message.encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status in (200, 201)
-    except urllib.error.URLError, TimeoutError, OSError:
-        return False
-
-
 def dispatch_phone_notifications(
     save_dir: Path,
     settings: Settings,
@@ -325,7 +312,202 @@ def dispatch_phone_notifications(
     if sent_count > 0:
         return (
             sent_count,
-            f"핸드폰으로 알림 {sent_count}건을 성공적으로 전송했습니다. (토픽: {topic})",
+            f"핸드폰으로 알림 {sent_count}건을 성공적으로 전송했습니다.",
         )
     else:
         return 0, "현재 조건에 맞는 새 알림이 없거나 시간 공백(간격) 대기 중입니다."
+
+
+# ---------- 마감 전 알림 예약 (ntfy.sh 예약 전송) ----------
+#
+# '자료 받기'나 '새로고침'이 끝날 때, 설정의 알림 시점(예: 1일 전, 3시간 전)마다
+# 알림을 ntfy.sh 서버에 미리 맡겨 둔다. 그러면 PC가 꺼져 있어도 제시간에 핸드폰이 울린다.
+# ntfy.sh는 3일 뒤까지만 예약을 받으므로, 그보다 먼 알림은 다음 실행 때 예약한다.
+# 제출·출석이 확인되거나 마감이 바뀌어 필요 없어진 예약은 취소한다.
+
+
+@dataclass
+class PlannedReminder:
+    """ntfy.sh에 예약할 알림 하나."""
+
+    sequence_id: str  # 예약을 취소할 때 쓰는 이름 (항목·마감·알림 시점마다 다름)
+    deliver_at: datetime
+    title: str
+    message: str
+    click_url: str
+
+
+def _reminder_id(item: AlertItem, hours_before: int) -> str:
+    """항목·마감 시각·알림 시점이 같으면 늘 같은 이름. (같은 알림을 두 번 예약하지 않게)"""
+    key = "|".join(
+        [
+            item.item_type,
+            item.course_name,
+            item.title,
+            item.deadline.isoformat(),
+            str(hours_before),
+        ]
+    )
+    return "lms" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
+
+
+def _alert_offsets(settings: Settings) -> list[tuple[int, str]]:
+    """설정의 알림 시점 목록. 반환: [(마감 몇 시간 전, '3시간 전' 같은 이름), ...]"""
+    offsets: list[tuple[int, str]] = []
+    for entry in settings.custom_alert_times:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            hours = int(entry.get("total_hours", 0))
+        except TypeError, ValueError:
+            continue
+        if hours > 0:
+            offsets.append((hours, str(entry.get("label") or f"{hours}시간 전")))
+    return offsets
+
+
+def plan_phone_reminders(
+    save_dir: Path, settings: Settings, now: datetime
+) -> list[PlannedReminder]:
+    """'마감 N시간 전' 알림 가운데 지금 ntfy.sh에 예약할 수 있는 것(3일 안에 울릴 것)을 고른다.
+
+    울릴 시각이 빠른 순서로, 많아도 MAX_SCHEDULED_REMINDERS개까지.
+    """
+    offsets = _alert_offsets(settings)
+    if not offsets:
+        return []
+
+    earliest = now + timedelta(seconds=MIN_DELAY_SECONDS)
+    # 보내는 동안 시간이 흘러도 3일을 넘지 않게 5분 여유를 둔다.
+    latest = now + timedelta(seconds=MAX_DELAY_SECONDS) - timedelta(minutes=5)
+    longest_offset = timedelta(hours=max(hours for hours, _ in offsets))
+    lectures, assignments, _ = collect_pending_alerts(
+        save_dir, settings, now, max_ahead=(latest - now) + longest_offset
+    )
+
+    planned: list[PlannedReminder] = []
+    for item in lectures + assignments:
+        kind = "강의" if item.item_type == "lecture" else "과제"
+        for hours, label in offsets:
+            deliver_at = item.deadline - timedelta(hours=hours)
+            if not earliest <= deliver_at <= latest:
+                continue
+            planned.append(
+                PlannedReminder(
+                    sequence_id=_reminder_id(item, hours),
+                    deliver_at=deliver_at,
+                    title=f"[LMS] {kind} 마감 {label}",
+                    message=(
+                        f"{item.title} ({item.course_name})\n마감: {item.deadline_str}"
+                    ),
+                    click_url=item.url,
+                )
+            )
+    planned.sort(key=lambda reminder: reminder.deliver_at)
+    return planned[:MAX_SCHEDULED_REMINDERS]
+
+
+def _load_phone_schedule(state_file: Path) -> tuple[str, dict[str, str]]:
+    """예약 기록 읽기. 반환: (예약한 토픽, {예약 이름: 울릴 시각 ISO})"""
+    try:
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        topic = saved.get("topic", "")
+        reminders = saved.get("reminders", {})
+    except OSError, ValueError, AttributeError:
+        return "", {}
+    if not isinstance(topic, str) or not isinstance(reminders, dict):
+        return "", {}
+    return topic, {str(key): str(value) for key, value in reminders.items()}
+
+
+def _save_phone_schedule(
+    state_file: Path, topic: str, reminders: dict[str, str]
+) -> None:
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(
+        json.dumps({"topic": topic, "reminders": reminders}, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _not_yet_delivered(reminders: dict[str, str], now: datetime) -> dict[str, str]:
+    """이미 울린(울릴 시각이 지난) 예약은 기록에서 뺀다."""
+    remaining: dict[str, str] = {}
+    for sequence_id, deliver_at in reminders.items():
+        try:
+            if datetime.fromisoformat(deliver_at) > now:
+                remaining[sequence_id] = deliver_at
+        except ValueError:
+            continue
+    return remaining
+
+
+def sync_phone_reminders(
+    save_dir: Path,
+    settings: Settings,
+    now: datetime | None = None,
+    state_file: Path = PHONE_SCHEDULE_FILE,
+) -> str:
+    """ntfy.sh에 예약해 둔 '마감 전' 알림을 지금 받아 둔 자료와 설정에 맞춘다.
+
+    - 새로 필요한 예약은 보낸다.
+    - 필요 없어진 예약(제출·출석 확인, 마감 변경, 알림 시점 삭제)은 취소한다.
+    - 토픽이 바뀌면 예전 토픽의 예약을 모두 취소하고 새 토픽으로 다시 예약한다.
+    - 핸드폰 알림이 꺼져 있으면 아직 울리지 않은 예약을 모두 취소한다.
+    반환: 결과 한 줄
+    """
+    if now is None:
+        now = datetime.now()
+
+    old_topic, scheduled = _load_phone_schedule(state_file)
+    scheduled = _not_yet_delivered(scheduled, now)
+
+    topic = settings.phone_alert_topic.strip()
+    enabled = settings.enable_phone_alert and bool(topic)
+    planned = plan_phone_reminders(save_dir, settings, now) if enabled else []
+    wanted = {reminder.sequence_id for reminder in planned}
+
+    # 1. 필요 없어진 예약 취소 (토픽이 바뀌었으면 예전 토픽의 예약 전부)
+    if old_topic != topic or not enabled:
+        to_cancel = list(scheduled)
+    else:
+        to_cancel = [sid for sid in scheduled if sid not in wanted]
+    canceled = cancel_failed = 0
+    for sequence_id in to_cancel:
+        if cancel_phone_push(old_topic, sequence_id):
+            canceled += 1
+        else:
+            cancel_failed += 1
+        del scheduled[sequence_id]
+
+    # 2. 아직 예약하지 않은 알림 예약
+    added = add_failed = 0
+    for reminder in planned:
+        if reminder.sequence_id in scheduled:
+            continue
+        sent = send_phone_push(
+            topic,
+            reminder.title,
+            reminder.message,
+            click_url=reminder.click_url,
+            deliver_at=reminder.deliver_at,
+            sequence_id=reminder.sequence_id,
+        )
+        if sent:
+            scheduled[reminder.sequence_id] = reminder.deliver_at.isoformat()
+            added += 1
+        else:
+            add_failed += 1
+
+    _save_phone_schedule(state_file, topic, scheduled)
+
+    if not enabled and not to_cancel:
+        return "핸드폰 알림이 꺼져 있거나 토픽이 없어 예약하지 않았습니다."
+    parts = [
+        f"새로 예약 {added}건",
+        f"취소 {canceled}건",
+        f"예약 중 {len(scheduled)}건",
+    ]
+    if add_failed or cancel_failed:
+        parts.append(f"실패 {add_failed + cancel_failed}건 (인터넷 연결을 확인하세요)")
+    return "마감 전 알림 예약: " + ", ".join(parts)
