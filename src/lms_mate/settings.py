@@ -71,6 +71,9 @@ class Settings:
     baze_base_url: str = DEFAULT_BAZE_BASE_URL
     gemini_model: str = DEFAULT_GEMINI_MODEL
 
+    # Beta 기능(AI 비서 · 도서관 좌석) 표시 여부
+    enable_beta_features: bool = False
+
     def save_path(self) -> Path:
         """저장 폴더를 Path로. '~/문서'처럼 ~로 시작해도 된다."""
         return Path(self.save_dir).expanduser()
@@ -133,6 +136,8 @@ def load_settings(settings_file: Path = SETTINGS_FILE) -> Settings:
         settings.baze_base_url = saved["baze_base_url"].strip()
     if isinstance(saved.get("gemini_model"), str) and saved["gemini_model"].strip():
         settings.gemini_model = saved["gemini_model"].strip()
+    if isinstance(saved.get("enable_beta_features"), bool):
+        settings.enable_beta_features = saved["enable_beta_features"]
 
     return settings
 

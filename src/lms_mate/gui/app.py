@@ -21,6 +21,7 @@ from lms_mate.gui.settings_view import SettingsView
 from lms_mate.gui.watch_view import WatchView
 from lms_mate.gui.widgets import LineWriter
 from lms_mate.jobs import JobError, friendly_errors
+from lms_mate.settings import load_settings
 
 
 class LmsMateApp:
@@ -28,10 +29,15 @@ class LmsMateApp:
         self.page = page
         # 진행 기록: 모든 작업의 출력이 쌓인다. 화면에는 '자료 받기' 탭에만 보인다.
         self.log_view = ft.ListView(expand=True, spacing=1, auto_scroll=True)
-        self.settings_view = SettingsView(self.run_job)
+        self.settings_view = SettingsView(
+            self.run_job, on_beta_changed=self.apply_beta_tabs
+        )
         self.alerts_view = AlertsView(self.run_job, self.show_progress, self.on_screen)
-        # (메뉴 이름, 아이콘, 화면)
-        self.tabs = [
+        self.ai_view = AiView(self.run_job, self.on_screen)
+        self.library_view = LibraryView(self.run_job, self.on_screen)
+
+        # 기본 탭과 Beta 탭 (설정의 'Beta 기능' 스위치로 AI 비서 · 도서관 좌석 노출 전환)
+        self._base_tabs = [
             (
                 "자료 받기",
                 ft.Icons.DOWNLOAD,
@@ -43,14 +49,13 @@ class LmsMateApp:
                 WatchView(self.run_job, self.show_progress, self.on_screen),
             ),
             ("알림·캘린더", ft.Icons.NOTIFICATIONS_ACTIVE, self.alerts_view),
-            ("AI 비서", ft.Icons.SMART_TOY, AiView(self.run_job, self.on_screen)),
-            (
-                "도서관 좌석",
-                ft.Icons.LOCAL_LIBRARY,
-                LibraryView(self.run_job, self.on_screen),
-            ),
-            ("설정", ft.Icons.SETTINGS, self.settings_view),
         ]
+        self._beta_tabs = [
+            ("AI 비서", ft.Icons.SMART_TOY, self.ai_view),
+            ("도서관 좌석", ft.Icons.LOCAL_LIBRARY, self.library_view),
+        ]
+        self._settings_tab = ("설정", ft.Icons.SETTINGS, self.settings_view)
+        self.tabs = self._build_tabs(load_settings().enable_beta_features)
 
         self.menu = ft.NavigationRail(
             destinations=[
@@ -117,6 +122,32 @@ class LmsMateApp:
         self.show_tab(views.index(start_view))
 
     # ---------- 탭 ----------
+
+    def _build_tabs(self, enable_beta: bool) -> list[tuple[str, object, object]]:
+        if enable_beta:
+            return [*self._base_tabs, *self._beta_tabs, self._settings_tab]
+        return [*self._base_tabs, self._settings_tab]
+
+    def apply_beta_tabs(self, enabled: bool) -> None:
+        """Beta 기능 스위치 전환 시 왼쪽 메뉴의 AI 비서 · 도서관 좌석 탭을 즉시 반영한다."""
+        current_view = (
+            self.tabs[self.menu.selected_index][2]
+            if self.menu.selected_index is not None
+            and 0 <= self.menu.selected_index < len(self.tabs)
+            else self.settings_view
+        )
+        self.tabs = self._build_tabs(enabled)
+        self.menu.destinations = [
+            ft.NavigationRailDestination(icon=icon, label=name)
+            for name, icon, _ in self.tabs
+        ]
+        views = [view for _, _, view in self.tabs]
+        new_index = (
+            views.index(current_view)
+            if current_view in views
+            else views.index(self.settings_view)
+        )
+        self.show_tab(new_index)
 
     def show_tab(self, index: int) -> None:
         view = self.tabs[index][2]

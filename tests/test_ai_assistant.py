@@ -248,11 +248,13 @@ def test_summarize_todo_uses_study_context(
 
 def test_settings_persists_ai_options_without_api_key(tmp_path: Path) -> None:
     settings_file = tmp_path / "settings.json"
+    assert Settings().enable_beta_features is False
     s = Settings(
         ai_provider="gemini",
         baze_model="claude-sonnet-4-5",
         baze_base_url="https://custom.baze.example/v1",
         gemini_model="gemini-2.5-pro",
+        enable_beta_features=True,
     )
     save_settings(s, settings_file)
     loaded = load_settings(settings_file)
@@ -261,3 +263,4 @@ def test_settings_persists_ai_options_without_api_key(tmp_path: Path) -> None:
     assert loaded.baze_model == "claude-sonnet-4-5"
     assert loaded.baze_base_url == "https://custom.baze.example/v1"
     assert loaded.gemini_model == "gemini-2.5-pro"
+    assert loaded.enable_beta_features is True

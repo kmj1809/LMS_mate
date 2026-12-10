@@ -12,6 +12,9 @@
 """
 
 import threading
+from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as pkg_version
 
 import flet as ft
 
@@ -57,9 +60,21 @@ _QR_GUIDES = {
 from lms_mate.settings import Settings, load_settings, save_settings
 
 
+def _app_version() -> str:
+    try:
+        return f"v{pkg_version('lms-mate')}"
+    except PackageNotFoundError:
+        return "dev"
+
+
 class SettingsView:
-    def __init__(self, run_job: RunJob) -> None:
+    def __init__(
+        self,
+        run_job: RunJob,
+        on_beta_changed: Callable[[bool], None] | None = None,
+    ) -> None:
         self.run_job = run_job
+        self._on_beta_changed = on_beta_changed
         # 직접 로그인 중 '로그인 완료' 버튼을 누르면 켜진다.
         self.login_done = threading.Event()
 
@@ -296,6 +311,14 @@ class SettingsView:
             on_click=self.on_test_phone_alert,
         )
         self.phone_status_text = ft.Text(size=12, color=ft.Colors.PRIMARY)
+
+        # ---------- Beta 기능 (AI 비서 · 도서관 좌석) ----------
+        self.beta_switch = ft.Switch(
+            label="Beta 기능 활성화 (AI 비서 · 도서관 좌석)",
+            value=False,
+            on_change=self.on_toggle_beta,
+        )
+
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
         self.action_buttons: list[ft.Control] = [
             self.method_group,
@@ -306,6 +329,7 @@ class SettingsView:
             self.add_time_button,
             self.test_phone_button,
             self.enable_phone_switch,
+            self.beta_switch,
         ]
 
         self.content = ft.Column(
@@ -377,6 +401,22 @@ class SettingsView:
                     ft.Row([self.save_dir_field]),
                     ft.Row([self.open_save_dir_button, self.reset_save_dir_button]),
                 ),
+                section_card(
+                    "Beta 기능",
+                    small_text(
+                        "실험 중인 확장 기능(BAZE·Gemini AI 비서, 경기대 중앙도서관 좌석 조회)을 왼쪽 메뉴에 표시합니다."
+                    ),
+                    self.beta_switch,
+                ),
+                ft.Container(
+                    content=ft.Text(
+                        f"LMS Mate {_app_version()}",
+                        size=11,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                    alignment=ft.Alignment.CENTER,
+                    padding=ft.Padding.only(top=8, bottom=12),
+                ),
             ],
             scroll=ft.ScrollMode.AUTO,
         )
@@ -389,6 +429,7 @@ class SettingsView:
         method = settings.login_method
         self.method_group.value = method
         self.save_dir_field.value = settings.save_dir
+        self.beta_switch.value = settings.enable_beta_features
         self.auto_box.visible = method == "auto"
         self.manual_box.visible = method == "manual"
         self.login_done_button.visible = False
@@ -514,6 +555,14 @@ class SettingsView:
             print("로그인 세션을 지웠습니다.")
 
         self.run_job("세션 지우기", delete_session)
+
+    def on_toggle_beta(self, _: ft.Event) -> None:
+        enabled = bool(self.beta_switch.value)
+        settings = load_settings()
+        settings.enable_beta_features = enabled
+        save_settings(settings)
+        if self._on_beta_changed is not None:
+            self._on_beta_changed(enabled)
 
     # ---------- 알림 단위 모드 및 일정 시간 관리 ----------
 
