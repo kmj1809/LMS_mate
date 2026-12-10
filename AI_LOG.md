@@ -357,3 +357,13 @@
 - 변경: uv version --bump minor로 0.14.0 → 0.15.0, feat/ntfy-push-upgrade 브랜치에 커밋 (푸시는 안 함)
 - 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(102개 통과)
 
+### 2026-12-07 07:15
+- 요청: 공지 일정 규칙의 약점 중 1(오전·오후 없는 '2시'를 새벽으로 읽음), 2('3시간'·'1:1'을 시각으로 읽음), 4(해가 바뀔 때 연도) 고치기, 추가할 키워드 제안 → 응시·기말·일시·기한 추가
+- 변경: fix/notice-schedule-time 브랜치(main이 이미 병합돼 있어 새로 만듦). lms/parsing/schedules.py: 시간 정규식을 ':두 자리 분' / '-끝시' / '시 (N분|반)'으로 나누고 '시간'의 '시'는 제외, read_time()이 오전·오후 없는 1~7시를 오후로, '24:00'을 23:59로 읽음. guess_year()가 연도 없는 날짜를 기준일(본문의 작성일, 없으면 오늘)에서 6달 넘게 떨어지면 앞뒤 해로 봄. ref_year 인자를 today로 바꿈. 키워드에 '기말'·'응시' 추가, DATE_HINT_WORDS('일시'·'기한')가 있는 줄도 일정으로 보되 이름은 제목 키워드나 '일정'. lms/parsing/articles.py: find_posted_date() 추가(find_posted_month_day가 사용). 테스트 5개 추가(오후 추정, 시간 길이 제외, 24:00, 작성일 기준 연도, 일시·기한)
+- 확인: uv run ruff format .(59개 변경 없음), uv run ruff check .(통과), uv run pytest(93개 통과). 받아 둔 공지 45개를 새 규칙으로 읽어 지금 공지일정.json과 비교: 기존 일정 9개는 그대로, 새로 4개(TOPCIT 응시 안내 08-31·09-08·10-10, 컴퓨터과학개론 기말 12-11 14:00). 공지일정.json은 다음 자료 받기 때 다시 만들어짐 (이번에 직접 바꾸지 않음)
+- 결정: 오전·오후 없는 1~7시는 오후, 8~12시는 그대로. 연도 기준은 공지 작성일. '중간'·'신청'은 흔히 쓰는 말이라 키워드에서 뺌. '일시'·'기한'은 일정 이름에 쓰지 않음
+
+### 2026-12-11 (0.15.1)
+- 요청: 깃허브 main에 올라온 0.15.0(핸드폰 알림 예약 전송·QR)과 공지 일정 수정을 합쳐 0.15.1로 올리기
+- 변경: fix/notice-schedule-time 브랜치를 origin/main(0.15.0)으로 빨리 감기(fast-forward)한 뒤 공지 일정 수정을 다시 얹음. 겹친 곳은 AI_LOG.md·plan.md 맨 아래 추가분뿐이라 두 쪽을 다 남김(0.15.0 기록 다음에 공지 일정 기록). uv sync로 0.15.0의 새 의존성 segno 설치. uv version --bump patch로 0.15.0 → 0.15.1
+- 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(107개 통과)

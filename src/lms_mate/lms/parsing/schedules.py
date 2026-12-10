@@ -2,13 +2,18 @@
 
 import re
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 
-# 일정과 관련된 주요 키워드
+from lms_mate.lms.parsing.articles import find_posted_date
+
+# 일정과 관련된 주요 키워드. 앞에 있는 것부터 찾고, 찾은 키워드가 일정 이름에 붙는다.
 SCHEDULE_KEYWORDS = [
     "중간고사",
     "기말고사",
+    # '기말공사공지'처럼 '기말고사'가 아닌 제목도 잡는다. ('중간'은 '중간에'가 흔해서 뺀다)
+    "기말",
     "시험",
+    "응시",
     "퀴즈",
     "과제",
     "제출",
@@ -24,6 +29,11 @@ SCHEDULE_KEYWORDS = [
     "참여",
     "설명회",
 ]
+
+# 날짜를 알리는 줄에 붙는 말 (예: '일시: 12월 11일 14:00', '기한: 11월 6일').
+# 키워드가 없는 줄도 이 말이 있으면 일정으로 보지만, 일정 이름에는 쓰지 않는다.
+# (제목 키워드가 있으면 그것을, 없으면 '일정'을 이름에 붙인다)
+DATE_HINT_WORDS = ["일시", "기한"]
 
 # 날짜 정규식 패턴들
 _DATE_PATTERNS = [
@@ -50,14 +60,26 @@ _META_LINE = re.compile(r"(작성자|작성일|조회수)\s*:")
 # 이 줄이 나오면 그 아래는 읽지 않는다.
 _NAV_LINE = re.compile(r"^(이전글|다음글)\s*:")
 
-# 시간 정규식 패턴 (예: 오후 2시 30분, 14:00, 9시 ~ 11시, 9-12시)
-# 시작 시각 숫자 뒤에는 둘 중 하나가 온다.
+# 시간 정규식 패턴 (예: 오후 2시 30분, 2시 반, 14:00, 9시 ~ 11시, 9-12시)
+# 시작 시각 숫자 뒤에는 셋 중 하나가 온다.
+# - ':' 뒤에 두 자리 분 ('14:00'. '1:1 면담'은 시간이 아니다)
 # - '-12시' / '~12시': 범위 (앞 숫자에 '시'가 없는 '9-12시'도 시작 시각 9시로 읽는다)
-# - '시' 또는 ':' 뒤에 분(있으면)
+# - '시' 뒤에 분(있으면 '30분' 또는 '반'). '시간'의 '시'는 빼서 '3시간'을 3시로 읽지 않는다.
 _TIME_PATTERN = re.compile(
-    r"(?P<ampm>오전|오후)?\s*(?P<hour>\d{1,2})"
-    r"(?:\s*[-~]\s*\d{1,2}\s*시|[:시]\s*(?P<minute>\d{1,2})?분?)"
+    r"(?P<ampm>오전|오후)?\s*(?<!\d)(?P<hour>\d{1,2})"
+    r"(?:"
+    r":(?P<colon_minute>\d{2})"
+    r"|\s*[-~]\s*\d{1,2}\s*시(?!간)"
+    r"|\s*시(?!간)(?:\s*(?P<minute>\d{1,2})\s*분|\s*(?P<half>반))?"
+    r")"
 )
+
+# 오전·오후 없이 쓴 이 시각까지는 오후로 본다. (수업 공지의 '2시'는 새벽 2시가 아니다)
+# 8시~12시는 그대로 둔다. ('오전 2시'처럼 직접 쓴 것은 오전)
+_LATEST_AFTERNOON_GUESS = 7
+
+# 기준일(공지 작성일)에서 이만큼(달) 넘게 떨어진 날짜는 앞뒤 해로 본다.
+_YEAR_GUESS_MONTHS = 6
 
 
 @dataclass
@@ -76,20 +98,64 @@ class NoticeSchedule:
     snippet: str  # 공지사항 본문 발췌 문장
 
 
+def guess_year(month: int, ref: date) -> int:
+    """연도 없이 쓴 날짜의 해를 정한다. ref: 기준일(공지 작성일)
+
+    기준일과 같은 해로 보되, 6달 넘게 떨어지면 앞뒤 해로 본다.
+    예: 12월에 쓴 공지의 '1월 5일'은 다음 해, 1월에 쓴 공지의 '12월 20일'은 지난해.
+    """
+    if ref.month - month > _YEAR_GUESS_MONTHS:
+        return ref.year + 1
+    if month - ref.month > _YEAR_GUESS_MONTHS:
+        return ref.year - 1
+    return ref.year
+
+
+def read_time(time_match: re.Match[str] | None) -> tuple[int, int]:
+    """찾은 시간 글자를 (시, 분)으로 바꾼다. 시간이 없으면 오전 9시."""
+    if time_match is None:
+        return 9, 0
+
+    hour = int(time_match["hour"])
+    if time_match["colon_minute"]:
+        minute = int(time_match["colon_minute"])
+    elif time_match["minute"]:
+        minute = int(time_match["minute"])
+    elif time_match["half"]:
+        minute = 30
+    else:
+        minute = 0
+
+    ampm = time_match["ampm"]
+    if ampm == "오후" and hour < 12:
+        hour += 12
+    elif ampm == "오전" and hour == 12:
+        hour = 0
+    elif ampm is None and 1 <= hour <= _LATEST_AFTERNOON_GUESS:
+        hour += 12
+
+    if hour == 24 and minute == 0:
+        # '24:00까지'는 그날 자정 직전
+        return 23, 59
+    return hour, minute
+
+
 def extract_schedules_from_article(
     text: str,
     notice_title: str,
     notice_url: str,
     course_id: str,
     course_name: str,
-    ref_year: int | None = None,
+    today: date | None = None,
 ) -> list[NoticeSchedule]:
-    """공지사항 본문 텍스트에서 날짜와 키워드를 분석하여 일정 목록을 추출한다."""
+    """공지사항 본문 텍스트에서 날짜와 키워드를 분석하여 일정 목록을 추출한다.
+
+    연도가 없는 날짜는 공지 작성일을 기준으로 해를 정한다. (작성일이 없으면 today)
+    """
     if not text:
         return []
 
-    if ref_year is None:
-        ref_year = datetime.now().year
+    ref_date = find_posted_date(text) or today or date.today()
 
     schedules: list[NoticeSchedule] = []
     lines = [line.strip() for line in text.splitlines() if line.strip()]
@@ -108,15 +174,21 @@ def extract_schedules_from_article(
         # 해당 줄이나 제목에 일정 관련 키워드가 있는지 검사
         matched_kw = next((kw for kw in SCHEDULE_KEYWORDS if kw in line), title_keyword)
         if not matched_kw:
-            continue
+            if not any(word in line for word in DATE_HINT_WORDS):
+                continue
+            matched_kw = "일정"
 
         # 날짜 패턴 검색
         for pattern in _DATE_PATTERNS:
             for match in pattern.finditer(line):
                 groups = match.groupdict()
-                y = int(groups.get("year") or ref_year)
                 m = int(groups["month"])
                 d = int(groups["day"])
+                y = (
+                    int(groups["year"])
+                    if groups.get("year")
+                    else guess_year(m, ref_date)
+                )
 
                 if not (1 <= m <= 12 and 1 <= d <= 31):
                     continue
@@ -131,17 +203,7 @@ def extract_schedules_from_article(
                 if not time_match:
                     time_match = _TIME_PATTERN.search(line[: match.start()])
 
-                hour = 9  # 기본 시작 시간 (오전 9시)
-                minute = 0
-                if time_match:
-                    t_groups = time_match.groupdict()
-                    hour = int(t_groups["hour"])
-                    minute = int(t_groups.get("minute") or 0)
-                    ampm = t_groups.get("ampm")
-                    if ampm == "오후" and hour < 12:
-                        hour += 12
-                    elif ampm == "오전" and hour == 12:
-                        hour = 0
+                hour, minute = read_time(time_match)
 
                 try:
                     start_dt = datetime(y, m, d, hour, minute, 0)

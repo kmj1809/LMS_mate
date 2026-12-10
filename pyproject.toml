@@ -1,6 +1,6 @@
 [project]
 name = "lms-mate"
-version = "0.15.0"
+version = "0.15.1"
 description = "LMS Mate - 경기대 LMS 수강 도우미"
 readme = "README.md"
 authors = [
