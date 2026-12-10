@@ -13,8 +13,10 @@ from contextlib import redirect_stdout
 
 import flet as ft
 
+from lms_mate.gui.ai_view import AiView
 from lms_mate.gui.alerts_view import AlertsView
 from lms_mate.gui.fetch_view import FetchView
+from lms_mate.gui.library_view import LibraryView
 from lms_mate.gui.settings_view import SettingsView
 from lms_mate.gui.watch_view import WatchView
 from lms_mate.gui.widgets import LineWriter
@@ -41,6 +43,12 @@ class LmsMateApp:
                 WatchView(self.run_job, self.show_progress, self.on_screen),
             ),
             ("알림·캘린더", ft.Icons.NOTIFICATIONS_ACTIVE, self.alerts_view),
+            ("AI 비서", ft.Icons.SMART_TOY, AiView(self.run_job, self.on_screen)),
+            (
+                "도서관 좌석",
+                ft.Icons.LOCAL_LIBRARY,
+                LibraryView(self.run_job, self.on_screen),
+            ),
             ("설정", ft.Icons.SETTINGS, self.settings_view),
         ]
 

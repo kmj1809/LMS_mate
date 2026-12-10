@@ -20,6 +20,14 @@ LOGIN_METHODS: tuple[LoginMethod, ...] = ("auto", "manual")
 # 알림 단위 모드 ("hours": 시간, "days": 일, "both": 둘 다 선택)
 AlertUnitMode = Literal["hours", "days", "both"]
 
+# AI 비서 제공자 ("baze": 마인드로직 BAZE, "gemini": Google Gemini)
+AiProviderSetting = Literal["baze", "gemini"]
+AI_PROVIDER_SETTINGS: tuple[AiProviderSetting, ...] = ("baze", "gemini")
+
+DEFAULT_BAZE_BASE_URL = "https://factchat-cloud.mindlogic.ai/v1/gateway"
+DEFAULT_BAZE_MODEL = "gpt-4o-mini"
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+
 DEFAULT_CUSTOM_ALERT_TIMES: list[dict] = [
     {"days": 3, "hours": 0, "total_hours": 72, "label": "3일 전"},
     {"days": 1, "hours": 0, "total_hours": 24, "label": "1일 전"},
@@ -56,6 +64,12 @@ class Settings:
     enable_phone_alert: bool = True
     # 수집 완료 시 캘린더(.ics) 자동 생성
     auto_calendar_export: bool = True
+
+    # AI 비서 설정 (API 키는 settings.json에 두지 않고 OS 보관함 keyring에만 저장한다)
+    ai_provider: AiProviderSetting = "baze"
+    baze_model: str = DEFAULT_BAZE_MODEL
+    baze_base_url: str = DEFAULT_BAZE_BASE_URL
+    gemini_model: str = DEFAULT_GEMINI_MODEL
 
     def save_path(self) -> Path:
         """저장 폴더를 Path로. '~/문서'처럼 ~로 시작해도 된다."""
@@ -110,6 +124,15 @@ def load_settings(settings_file: Path = SETTINGS_FILE) -> Settings:
         settings.enable_phone_alert = saved["enable_phone_alert"]
     if isinstance(saved.get("auto_calendar_export"), bool):
         settings.auto_calendar_export = saved["auto_calendar_export"]
+
+    if saved.get("ai_provider") in AI_PROVIDER_SETTINGS:
+        settings.ai_provider = saved["ai_provider"]
+    if isinstance(saved.get("baze_model"), str) and saved["baze_model"].strip():
+        settings.baze_model = saved["baze_model"].strip()
+    if isinstance(saved.get("baze_base_url"), str) and saved["baze_base_url"].strip():
+        settings.baze_base_url = saved["baze_base_url"].strip()
+    if isinstance(saved.get("gemini_model"), str) and saved["gemini_model"].strip():
+        settings.gemini_model = saved["gemini_model"].strip()
 
     return settings
 
