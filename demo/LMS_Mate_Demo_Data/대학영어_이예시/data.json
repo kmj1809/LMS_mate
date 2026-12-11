@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "course_id": "900003",
+  "course_name": "대학영어_이예시",
+  "fetched_at": "2026-12-11T09:42:49",
+  "course_labels": [
+    "교과",
+    "학부"
+  ],
+  "extracurricular": false,
+  "attendance": {
+    "counts": {
+      "출석": 14,
+      "결석": 0,
+      "지각": 0
+    },
+    "weeks": [
+      {
+        "week": "1",
+        "status": "출석"
+      },
+      {
+        "week": "2",
+        "status": "출석"
+      },
+      {
+        "week": "3",
+        "status": "출석"
+      },
+      {
+        "week": "4",
+        "status": "출석"
+      },
+      {
+        "week": "5",
+        "status": "출석"
+      },
+      {
+        "week": "6",
+        "status": "출석"
+      },
+      {
+        "week": "7",
+        "status": "출석"
+      },
+      {
+        "week": "8",
+        "status": "출석"
+      },
+      {
+        "week": "9",
+        "status": "출석"
+      },
+      {
+        "week": "10",
+        "status": "출석"
+      },
+      {
+        "week": "11",
+        "status": "출석"
+      },
+      {
+        "week": "12",
+        "status": "출석"
+      },
+      {
+        "week": "13",
+        "status": "출석"
+      },
+      {
+        "week": "14",
+        "status": "출석"
+      },
+      {
+        "week": "15",
+        "status": "-"
+      }
+    ]
+  },
+  "lectures": []
+}

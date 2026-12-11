@@ -367,3 +367,18 @@
 - 요청: 깃허브 main에 올라온 0.15.0(핸드폰 알림 예약 전송·QR)과 공지 일정 수정을 합쳐 0.15.1로 올리기
 - 변경: fix/notice-schedule-time 브랜치를 origin/main(0.15.0)으로 빨리 감기(fast-forward)한 뒤 공지 일정 수정을 다시 얹음. 겹친 곳은 AI_LOG.md·plan.md 맨 아래 추가분뿐이라 두 쪽을 다 남김(0.15.0 기록 다음에 공지 일정 기록). uv sync로 0.15.0의 새 의존성 segno 설치. uv version --bump patch로 0.15.0 → 0.15.1
 - 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(107개 통과)
+
+### 2026-12-11 09:25
+- 요청: 발표 시연에서 쓸 공지사항·영상 강의 등 예시 JSON 파일 만들기
+- 변경: demo/make_demo_data.py 새로 만듦. 실행 시각 기준으로 마감 날짜를 정해 demo/LMS_Mate_Demo_Data/에 가짜 과목 4개(자료구조·웹프로그래밍·대학영어·비교과 특강)의 data.json·assignments.json·공지일정.json·공지사항/본문.md·출석현황.md·과제현황.md를 만듦 (마감 임박 영상, 기간 지난 영상, 출석 대상 아닌 영상, 미제출 과제, 시험·휴강·발표 공지 포함). 링크는 가짜 번호. 앱 코드는 바꾸지 않음
+- 확인: 생성 후 list_saved_courses·list_unwatched_lectures·collect_pending_alerts로 읽어 과목 4개, 볼 영상 5개+기간 지난 영상 1개, 알림 강의 3·과제 3·공지 3개가 나옴을 확인. uv run ruff format .(73개 변경 없음), uv run ruff check .(통과), uv run pytest(102개 통과). 앱 화면에 띄워 보지는 않음
+
+### 2026-12-11 09:35
+- 요청: 예시 데이터를 만들어도 앱에 안 보이는 문제
+- 변경: 원인은 ~/.lms_mate/settings.json의 저장 위치가 그대로 LMS_Mate_Data였던 것 (앱 코드 문제 아님). demo/make_demo_data.py가 데이터를 만든 뒤 load_settings/save_settings로 저장 위치를 예시 폴더로 바꾸고, 원래대로는 설정 탭 '기본 폴더로'로 돌린다고 안내하게 함
+- 확인: 스크립트 실행 후 settings.json의 save_dir가 demo/LMS_Mate_Demo_Data로 바뀐 것 확인. uv run ruff format .(1개 정리), uv run ruff check .(통과), uv run pytest(102개 통과). 앱 화면은 직접 보지 않음
+
+### 2026-12-11 09:45
+- 요청: 시연용 예시 자료를 포함해 브랜치를 새로 만들어 올리기
+- 변경: origin/main(0.15.1)에서 chore/demo-data 브랜치를 만들고 demo/make_demo_data.py와 생성된 demo/LMS_Mate_Demo_Data/, AI_LOG.md를 커밋해 푸시. AI_LOG.md는 main의 새 기록 뒤에 이번 기록을 이어 붙여 충돌 정리. 'Claude outputs/'(발표 pptx)는 넣지 않음. 앱 코드가 아니라 버전은 안 올림
+- 확인: uv run ruff format .(73개 변경 없음), uv run ruff check .(통과), uv run pytest(107개 통과), 예시 데이터 다시 생성 성공

@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "course_id": "900001",
+  "course_name": "자료구조_김데모",
+  "fetched_at": "2026-12-11T09:42:49",
+  "course_labels": [
+    "교과",
+    "학부"
+  ],
+  "extracurricular": false,
+  "attendance": {
+    "counts": {
+      "출석": 11,
+      "결석": 3,
+      "지각": 0
+    },
+    "weeks": [
+      {
+        "week": "1",
+        "status": "출석"
+      },
+      {
+        "week": "2",
+        "status": "출석"
+      },
+      {
+        "week": "3",
+        "status": "결석"
+      },
+      {
+        "week": "4",
+        "status": "출석"
+      },
+      {
+        "week": "5",
+        "status": "출석"
+      },
+      {
+        "week": "6",
+        "status": "출석"
+      },
+      {
+        "week": "7",
+        "status": "결석"
+      },
+      {
+        "week": "8",
+        "status": "출석"
+      },
+      {
+        "week": "9",
+        "status": "출석"
+      },
+      {
+        "week": "10",
+        "status": "출석"
+      },
+      {
+        "week": "11",
+        "status": "결석"
+      },
+      {
+        "week": "12",
+        "status": "출석"
+      },
+      {
+        "week": "13",
+        "status": "출석"
+      },
+      {
+        "week": "14",
+        "status": "출석"
+      },
+      {
+        "week": "15",
+        "status": "-"
+      }
+    ]
+  },
+  "lectures": [
+    {
+      "section": "13주차 [11월23일 - 11월29일]",
+      "title": "트리와 이진 탐색 트리",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990101",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990101",
+      "period": "2026-11-22 00:00:00 ~ 2026-11-29 09:00:00",
+      "length": "45:10",
+      "attended": true,
+      "week": "13주차",
+      "start": "2026-11-22T00:00:00",
+      "end": "2026-11-29T09:00:00",
+      "length_seconds": 2710
+    },
+    {
+      "section": "15주차 [12월07일 - 12월13일]",
+      "title": "힙과 우선순위 큐",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990102",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990102",
+      "period": "2026-11-30 00:00:00 ~ 2026-12-07 09:00:00",
+      "length": "52:05",
+      "attended": false,
+      "week": "15주차",
+      "start": "2026-11-30T00:00:00",
+      "end": "2026-12-07T09:00:00",
+      "length_seconds": 3125
+    },
+    {
+      "section": "15주차 [12월07일 - 12월13일]",
+      "title": "그래프 탐색 (BFS·DFS)",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990103",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990103",
+      "period": "2026-12-04 00:00:00 ~ 2026-12-11 14:00:00",
+      "length": "55:40",
+      "attended": false,
+      "week": "15주차",
+      "start": "2026-12-04T00:00:00",
+      "end": "2026-12-11T14:00:00",
+      "length_seconds": 3340
+    },
+    {
+      "section": "15주차 [12월07일 - 12월13일]",
+      "title": "연습 문제 풀이 (출석 대상 아님)",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990104",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990104",
+      "period": "2026-12-04 00:00:00 ~ 2026-12-11 14:00:00",
+      "length": "24:48",
+      "attended": null,
+      "week": "15주차",
+      "start": "2026-12-04T00:00:00",
+      "end": "2026-12-11T14:00:00",
+      "length_seconds": 1488
+    },
+    {
+      "section": "15주차 [12월07일 - 12월13일]",
+      "title": "최단 경로 (다익스트라)",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990105",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990105",
+      "period": "2026-12-06 00:00:00 ~ 2026-12-13 23:59:59",
+      "length": "49:10",
+      "attended": false,
+      "week": "15주차",
+      "start": "2026-12-06T00:00:00",
+      "end": "2026-12-13T23:59:59",
+      "length_seconds": 2950
+    }
+  ]
+}

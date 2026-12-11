@@ -1,0 +1,24 @@
+[
+  {
+    "course_id": "900001",
+    "course_name": "자료구조_김데모",
+    "title": "과제 2: 연결 리스트 구현",
+    "url": "https://lms.kyonggi.ac.kr/mod/assign/view.php?id=880101",
+    "section": "14주차 [11월30일 - 12월06일]",
+    "due_date_raw": "2026-12-01 09:00",
+    "due_date": "2026-12-01T09:00:00",
+    "submitted": true,
+    "status": "제출 완료"
+  },
+  {
+    "course_id": "900001",
+    "course_name": "자료구조_김데모",
+    "title": "과제 3: 그래프 탐색 구현",
+    "url": "https://lms.kyonggi.ac.kr/mod/assign/view.php?id=880102",
+    "section": "15주차 [12월07일 - 12월13일]",
+    "due_date_raw": "2026-12-12 05:00",
+    "due_date": "2026-12-12T05:00:00",
+    "submitted": false,
+    "status": "미제출"
+  }
+]

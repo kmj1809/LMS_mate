@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "course_id": "900004",
+  "course_name": "2026-2학기 학습법 특강_교수학습개발센터",
+  "fetched_at": "2026-12-11T09:42:49",
+  "course_labels": [
+    "eClass",
+    "비교과"
+  ],
+  "extracurricular": true,
+  "attendance": {
+    "counts": {
+      "출석": 0,
+      "결석": 0,
+      "지각": 0
+    },
+    "weeks": []
+  },
+  "lectures": [
+    {
+      "section": "16주차 [12월14일 - 12월20일]",
+      "title": "1-1. 시험 대비 전략",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990401",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990401",
+      "period": "2026-10-18 00:00:00 ~ 2026-12-17 23:59:59",
+      "length": "27:50",
+      "attended": true,
+      "week": "16주차",
+      "start": "2026-10-18T00:00:00",
+      "end": "2026-12-17T23:59:59",
+      "length_seconds": 1670
+    },
+    {
+      "section": "16주차 [12월14일 - 12월20일]",
+      "title": "1-2. 시간 관리",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990402",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990402",
+      "period": "2026-10-18 00:00:00 ~ 2026-12-17 23:59:59",
+      "length": "26:41",
+      "attended": false,
+      "week": "16주차",
+      "start": "2026-10-18T00:00:00",
+      "end": "2026-12-17T23:59:59",
+      "length_seconds": 1601
+    },
+    {
+      "section": "16주차 [12월14일 - 12월20일]",
+      "title": "2-1. 노트 정리법",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990403",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990403",
+      "period": "2026-10-18 00:00:00 ~ 2026-12-17 23:59:59",
+      "length": "23:42",
+      "attended": false,
+      "week": "16주차",
+      "start": "2026-10-18T00:00:00",
+      "end": "2026-12-17T23:59:59",
+      "length_seconds": 1422
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "course_id": "900002",
+    "course_name": "웹프로그래밍_박시연",
+    "title": "중간 과제: 포트폴리오 페이지",
+    "url": "https://lms.kyonggi.ac.kr/mod/assign/view.php?id=880201",
+    "section": "12주차 [11월16일 - 11월22일]",
+    "due_date_raw": "2026-11-21 09:00",
+    "due_date": "2026-11-21T09:00:00",
+    "submitted": true,
+    "status": "제출 완료"
+  },
+  {
+    "course_id": "900002",
+    "course_name": "웹프로그래밍_박시연",
+    "title": "팀 프로젝트 최종 보고서",
+    "url": "https://lms.kyonggi.ac.kr/mod/assign/view.php?id=880202",
+    "section": "15주차 [12월07일 - 12월13일]",
+    "due_date_raw": "2026-12-13 23:59",
+    "due_date": "2026-12-13T23:59:59",
+    "submitted": false,
+    "status": "미제출"
+  }
+]

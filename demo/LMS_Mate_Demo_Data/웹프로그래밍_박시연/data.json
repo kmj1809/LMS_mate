@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "course_id": "900002",
+  "course_name": "웹프로그래밍_박시연",
+  "fetched_at": "2026-12-11T09:42:49",
+  "course_labels": [
+    "교과",
+    "학부"
+  ],
+  "extracurricular": false,
+  "attendance": {
+    "counts": {
+      "출석": 11,
+      "결석": 0,
+      "지각": 3
+    },
+    "weeks": [
+      {
+        "week": "1",
+        "status": "출석"
+      },
+      {
+        "week": "2",
+        "status": "출석"
+      },
+      {
+        "week": "3",
+        "status": "출석"
+      },
+      {
+        "week": "4",
+        "status": "지각"
+      },
+      {
+        "week": "5",
+        "status": "출석"
+      },
+      {
+        "week": "6",
+        "status": "출석"
+      },
+      {
+        "week": "7",
+        "status": "출석"
+      },
+      {
+        "week": "8",
+        "status": "지각"
+      },
+      {
+        "week": "9",
+        "status": "출석"
+      },
+      {
+        "week": "10",
+        "status": "출석"
+      },
+      {
+        "week": "11",
+        "status": "출석"
+      },
+      {
+        "week": "12",
+        "status": "지각"
+      },
+      {
+        "week": "13",
+        "status": "출석"
+      },
+      {
+        "week": "14",
+        "status": "출석"
+      },
+      {
+        "week": "15",
+        "status": "-"
+      }
+    ]
+  },
+  "lectures": [
+    {
+      "section": "14주차 [11월30일 - 12월06일]",
+      "title": "React 상태 관리",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990201",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990201",
+      "period": "2026-11-29 00:00:00 ~ 2026-12-06 09:00:00",
+      "length": "40:05",
+      "attended": true,
+      "week": "14주차",
+      "start": "2026-11-29T00:00:00",
+      "end": "2026-12-06T09:00:00",
+      "length_seconds": 2405
+    },
+    {
+      "section": "15주차 [12월07일 - 12월13일]",
+      "title": "REST API 연동",
+      "url": "https://lms.kyonggi.ac.kr/mod/xncommons/view.php?id=990202",
+      "viewer_url": "https://lms.kyonggi.ac.kr/mod/xncommons/viewer.php?i=990202",
+      "period": "2026-12-05 00:00:00 ~ 2026-12-12 23:59:59",
+      "length": "48:10",
+      "attended": false,
+      "week": "15주차",
+      "start": "2026-12-05T00:00:00",
+      "end": "2026-12-12T23:59:59",
+      "length_seconds": 2890
+    }
+  ]
+}
