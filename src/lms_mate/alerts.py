@@ -10,11 +10,14 @@
 
 import hashlib
 import json
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
+from lms_mate.beta_notify import dispatch_beta_notifications
 from lms_mate.config import NOTICES_SCHEDULES_FILENAME
 from lms_mate.lms.collectors.assignments import ASSIGNMENTS_DATA_FILENAME
 from lms_mate.lms.collectors.attendance import DATA_FILENAME
@@ -259,8 +262,8 @@ def dispatch_phone_notifications(
     if not settings.enable_phone_alert:
         return 0, "핸드폰 알림 설정이 꺼져 있습니다."
 
-    topic = settings.phone_alert_topic
-    if not topic:
+    topics = settings.phone_alert_topics()
+    if not topics:
         return 0, "핸드폰 알림 수신 토픽이 설정되지 않았습니다. (설정 탭에서 지정)"
 
     lectures, assignments, _ = collect_pending_alerts(save_dir, settings, now)
@@ -282,7 +285,7 @@ def dispatch_phone_notifications(
             body_lines.append(f"외 {count - 1}개의 강의가 마감 전입니다.")
         body = "\n".join(body_lines)
 
-        if send_phone_push(topic, title, body, click_url=top.url):
+        if any(send_phone_push(t, title, body, click_url=top.url) for t in topics):
             record_phone_alert_sent("lecture", now)
             sent_count += 1
 
@@ -305,7 +308,7 @@ def dispatch_phone_notifications(
             body_lines.append(f"외 {count - 1}개의 미제출 과제가 있습니다.")
         body = "\n".join(body_lines)
 
-        if send_phone_push(topic, title, body, click_url=top.url):
+        if any(send_phone_push(t, title, body, click_url=top.url) for t in topics):
             record_phone_alert_sent("assignment", now)
             sent_count += 1
 
@@ -480,7 +483,10 @@ def sync_phone_reminders(
             cancel_failed += 1
         del scheduled[sequence_id]
 
-    # 2. 아직 예약하지 않은 알림 예약
+    # 2. 아직 예약하지 않은 알림 예약 (보조 토픽 2가 있으면 함께 예약)
+    extra_topic = settings.phone_alert_topic_2.strip()
+    if extra_topic == topic:
+        extra_topic = ""
     added = add_failed = 0
     for reminder in planned:
         if reminder.sequence_id in scheduled:
@@ -493,6 +499,15 @@ def sync_phone_reminders(
             deliver_at=reminder.deliver_at,
             sequence_id=reminder.sequence_id,
         )
+        if extra_topic:
+            send_phone_push(
+                extra_topic,
+                reminder.title,
+                reminder.message,
+                click_url=reminder.click_url,
+                deliver_at=reminder.deliver_at,
+                sequence_id=reminder.sequence_id,
+            )
         if sent:
             scheduled[reminder.sequence_id] = reminder.deliver_at.isoformat()
             added += 1
@@ -511,3 +526,98 @@ def sync_phone_reminders(
     if add_failed or cancel_failed:
         parts.append(f"실패 {add_failed + cancel_failed}건 (인터넷 연결을 확인하세요)")
     return "마감 전 알림 예약: " + ", ".join(parts)
+
+
+def run_auto_alert_cycle(
+    save_dir: Path,
+    settings: Settings,
+    now: datetime | None = None,
+) -> str:
+    """자동 알림 점검 1회 실행: ntfy 즉시 발송·예약 동기화 + Beta 알림 채널 발송."""
+    if not settings.enable_phone_alert and not settings.enable_beta_features:
+        return "자동 알림: 활성화된 알림 채널 없음"
+
+    logs: list[str] = []
+    sent_count = 0
+
+    if settings.enable_phone_alert and settings.phone_alert_topics():
+        sent_count, msg = dispatch_phone_notifications(save_dir, settings, now=now)
+        logs.append(msg)
+        logs.append(sync_phone_reminders(save_dir, settings, now=now))
+
+    if settings.enable_beta_features:
+        lectures, assignments, _ = collect_pending_alerts(save_dir, settings, now=now)
+        if (lectures or assignments) and (
+            sent_count > 0 or not settings.enable_phone_alert
+        ):
+            lines = [
+                f"• [강의] {lec.course_name} - {lec.title} ({lec.time_remaining_str})"
+                for lec in lectures[:3]
+            ] + [
+                f"• [과제] {a.course_name} - {a.title} ({a.time_remaining_str})"
+                for a in assignments[:3]
+            ]
+            logs.extend(
+                dispatch_beta_notifications(
+                    "[LMS Mate] 자동 마감 임박 알림",
+                    "\n".join(lines),
+                    settings,
+                )
+            )
+
+    return " / ".join(logs) if logs else "자동 알림: 점검 완료"
+
+
+class AutoAlertScheduler:
+    """앱 실행 중 백그라운드에서 주기적으로 마감 알림을 자동 점검·발송하는 스케줄러."""
+
+    def __init__(
+        self,
+        settings_loader: Callable[[], Settings],
+        on_log: Callable[[str], None] | None = None,
+    ) -> None:
+        self._load_settings = settings_loader
+        self._on_log = on_log
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    @property
+    def is_running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def apply(self, enabled: bool) -> None:
+        """설정에 맞춰 자동 알림 백그라운드 스레드를 시작하거나 중지한다."""
+        self.stop()
+        if enabled:
+            self.start()
+
+    def start(self) -> None:
+        if self.is_running:
+            return
+        self._stop_event = threading.Event()
+        stop_event = self._stop_event
+
+        def loop() -> None:
+            while not stop_event.is_set():
+                settings = self._load_settings()
+                if not settings.auto_phone_alert_enabled:
+                    return
+                try:
+                    summary = run_auto_alert_cycle(settings.save_path(), settings)
+                    if self._on_log is not None:
+                        self._on_log(f"[자동 알림] {summary}")
+                except Exception as error:  # noqa: BLE001
+                    if self._on_log is not None:
+                        self._on_log(f"[자동 알림 오류] {error}")
+                wait_sec = max(60, settings.auto_phone_alert_interval_minutes * 60)
+                if stop_event.wait(timeout=wait_sec):
+                    return
+
+        self._thread = threading.Thread(
+            target=loop, name="lms-mate-auto-alert", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        self._thread = None

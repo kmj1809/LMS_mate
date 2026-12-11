@@ -18,6 +18,7 @@ from lms_mate.ai_assistant import (
     build_chat_system_prompt,
     build_study_context,
     delete_api_key,
+    fetch_available_models,
     load_api_key,
     save_api_key,
     summarize_todo,
@@ -31,6 +32,24 @@ def _provider_label(provider: AiProvider) -> str:
     return "BAZE" if provider == "baze" else "Gemini"
 
 
+_PROVIDER_MODELS: dict[AiProvider, tuple[tuple[str, str], ...]] = {
+    "baze": (
+        ("gpt-4o-mini", "gpt-4o-mini (빠름)"),
+        ("gpt-4o", "gpt-4o (범용)"),
+        ("claude-sonnet-4-5", "claude-sonnet-4-5 (정리 추천)"),
+        ("gemini-2.5-flash", "gemini-2.5-flash (요약)"),
+        ("gemini-2.5-pro", "gemini-2.5-pro (심층)"),
+    ),
+    "gemini": (
+        ("gemini-4-hydrogen", "gemini-4-hydrogen (기본·빠름)"),
+        ("gemini-4-neon", "gemini-4-neon (고성능 추천)"),
+        ("gemini-4-carbon", "gemini-4-carbon (최상위)"),
+        ("gemini-3.8-flash", "gemini-3.8-flash (가성비)"),
+        ("gemini-2.5-flash", "gemini-2.5-flash (구버전 호환)"),
+    ),
+}
+
+
 class AiView:
     def __init__(self, run_job: RunJob, on_screen: OnScreen) -> None:
         self.run_job = run_job
@@ -39,7 +58,7 @@ class AiView:
 
         # ---------- 상단: 제공자 선택 & 주요 버튼 ----------
         self.provider_button = ft.SegmentedButton(
-            selected={"baze"},
+            selected=["baze"],
             allow_empty_selection=False,
             segments=[
                 ft.Segment(value="baze", label=ft.Text("BAZE")),
@@ -73,16 +92,14 @@ class AiView:
             expand=True,
             helper="운영체제 보관함(맥: 키체인, 윈도우: 자격 증명 관리자)에 암호화 저장됩니다.",
         )
-        self.model_field = ft.TextField(
-            label="모델명",
-            width=220,
-            on_change=self.on_change_model_or_url,
-        )
+        self._model_checkboxes: dict[str, ft.Checkbox] = {}
+        self.model_checkbox_row = ft.Row(wrap=True, spacing=8)
         self.base_url_field = ft.TextField(
             label="BAZE API Gateway 주소",
             expand=True,
-            on_change=self.on_change_model_or_url,
+            on_change=self.on_change_base_url,
         )
+        self.base_url_row = ft.Row([self.base_url_field])
         self.save_key_button = ft.FilledButton(
             content="키 저장",
             icon=ft.Icons.SAVE,
@@ -93,23 +110,28 @@ class AiView:
             icon=ft.Icons.DELETE,
             on_click=self.on_delete_key,
         )
+        self.test_key_button = ft.Button(
+            content="키 확인 · 모델 불러오기",
+            icon=ft.Icons.VERIFIED,
+            on_click=self.on_test_key,
+        )
         self.config_feedback = ft.Text(size=12, visible=False)
         self.config_box = ft.Column(
             [
                 ft.Divider(),
                 ft.Row([self.api_key_field]),
-                ft.Row(
-                    [self.model_field, self.base_url_field],
-                    wrap=True,
-                ),
+                small_text("사용할 모델 선택:"),
+                self.model_checkbox_row,
+                self.base_url_row,
                 ft.Row(
                     [
                         self.save_key_button,
+                        self.test_key_button,
                         self.delete_key_button,
-                        self.config_feedback,
                     ],
                     wrap=True,
                 ),
+                self.config_feedback,
             ],
             visible=False,
         )
@@ -132,6 +154,7 @@ class AiView:
             self.provider_button,
             self.todo_button,
             self.save_key_button,
+            self.test_key_button,
             self.delete_key_button,
             self.clear_chat_button,
             self.send_button,
@@ -181,7 +204,7 @@ class AiView:
     def refresh(self) -> None:
         settings = load_settings()
         provider: AiProvider = settings.ai_provider
-        self.provider_button.selected = {provider}
+        self.provider_button.selected = [provider]
         self._sync_provider_fields(provider, settings)
         if not self.chat_list.controls:
             self._append_system_notice(
@@ -202,12 +225,41 @@ class AiView:
 
         self.api_key_field.label = f"{label} API 키"
         if provider == "baze":
-            self.model_field.value = settings.baze_model or DEFAULT_BAZE_MODEL
+            selected_model = settings.baze_model or DEFAULT_BAZE_MODEL
             self.base_url_field.value = settings.baze_base_url or DEFAULT_BAZE_BASE_URL
-            self.base_url_field.visible = True
+            self.base_url_row.visible = True
         else:
-            self.model_field.value = settings.gemini_model or DEFAULT_GEMINI_MODEL
-            self.base_url_field.visible = False
+            selected_model = settings.gemini_model or DEFAULT_GEMINI_MODEL
+            self.base_url_row.visible = False
+        self._render_model_checkboxes(provider, selected_model)
+
+    def _render_model_checkboxes(
+        self, provider: AiProvider, selected_model: str
+    ) -> None:
+        self._model_checkboxes.clear()
+        self.model_checkbox_row.controls.clear()
+        options = list(_PROVIDER_MODELS[provider])
+        if selected_model and all(mid != selected_model for mid, _ in options):
+            options.append((selected_model, selected_model))
+        for model_id, label in options:
+            cb = ft.Checkbox(
+                label=label,
+                value=(model_id == selected_model),
+                on_change=lambda e, mid=model_id: self.on_select_model(mid, e),
+            )
+            self._model_checkboxes[model_id] = cb
+            self.model_checkbox_row.controls.append(cb)
+
+    def on_select_model(self, model_id: str, _: ft.Event) -> None:
+        for mid, cb in self._model_checkboxes.items():
+            cb.value = mid == model_id
+        settings = load_settings()
+        if self._current_provider() == "baze":
+            settings.baze_model = model_id
+        else:
+            settings.gemini_model = model_id
+        save_settings(settings)
+        self.content.update()
 
     # ---------- 설정 이벤트 ----------
 
@@ -228,20 +280,12 @@ class AiView:
         )
         self.content.update()
 
-    def on_change_model_or_url(self, _: ft.Event) -> None:
+    def on_change_base_url(self, _: ft.Event) -> None:
         settings = load_settings()
-        provider = self._current_provider()
-        model = (self.model_field.value or "").strip()
-        if provider == "baze":
-            if model:
-                settings.baze_model = model
-            url = (self.base_url_field.value or "").strip()
-            if url:
-                settings.baze_base_url = url
-        else:
-            if model:
-                settings.gemini_model = model
-        save_settings(settings)
+        url = (self.base_url_field.value or "").strip()
+        if url:
+            settings.baze_base_url = url
+            save_settings(settings)
 
     def on_save_key(self, _: ft.Event) -> None:
         provider = self._current_provider()
@@ -273,6 +317,67 @@ class AiView:
         self.config_feedback.color = color
         self.config_feedback.visible = True
         self.content.update()
+
+    def on_test_key(self, _: ft.Event) -> None:
+        provider = self._current_provider()
+        settings = load_settings()
+        api_key = (self.api_key_field.value or "").strip() or (
+            load_api_key(provider) or ""
+        )
+        if not api_key:
+            self._show_feedback(
+                f"{_provider_label(provider)} API 키를 먼저 입력하거나 저장하세요.",
+                ft.Colors.ERROR,
+            )
+            return
+
+        def job() -> None:
+            try:
+                models = fetch_available_models(
+                    provider, api_key, settings.baze_base_url
+                )
+            except AiError as error:
+                self.on_screen(
+                    lambda err=str(error): self._show_feedback(err, ft.Colors.ERROR)
+                )
+                raise JobError(str(error)) from None
+
+            def apply_models() -> None:
+                if models:
+                    current = (
+                        settings.baze_model
+                        if provider == "baze"
+                        else settings.gemini_model
+                    )
+                    chosen = current if current in models else models[0]
+                    if provider == "baze":
+                        settings.baze_model = chosen
+                    else:
+                        settings.gemini_model = chosen
+                    save_settings(settings)
+                    self._model_checkboxes.clear()
+                    self.model_checkbox_row.controls.clear()
+                    for mid in models[:10]:
+                        cb = ft.Checkbox(
+                            label=mid,
+                            value=(mid == chosen),
+                            on_change=lambda e, m=mid: self.on_select_model(m, e),
+                        )
+                        self._model_checkboxes[mid] = cb
+                        self.model_checkbox_row.controls.append(cb)
+                    self._show_feedback(
+                        f"{_provider_label(provider)} 연결 성공! 사용 가능 모델 {len(models)}개를 불러왔습니다.",
+                        ft.Colors.PRIMARY,
+                    )
+                else:
+                    self._show_feedback(
+                        f"{_provider_label(provider)} 키 인증 성공! (모델 목록은 기본값을 사용합니다)",
+                        ft.Colors.PRIMARY,
+                    )
+
+            self.on_screen(apply_models)
+
+        self.run_job(f"{_provider_label(provider)} 키 확인", job)
 
     # ---------- 채팅 & 할 일 정리 ----------
 
@@ -365,6 +470,9 @@ class AiView:
                     baze_base_url=settings.baze_base_url,
                 )
             except AiError as error:
+                self.on_screen(
+                    lambda err=str(error): self._append_system_notice(f"⚠️ {err}")
+                )
                 raise JobError(str(error)) from None
 
             self.history.append(
@@ -408,6 +516,9 @@ class AiView:
                     baze_base_url=settings.baze_base_url,
                 )
             except AiError as error:
+                self.on_screen(
+                    lambda err=str(error): self._append_system_notice(f"⚠️ {err}")
+                )
                 raise JobError(str(error)) from None
 
             self.history.append(AiMessage(role="user", content=text))

@@ -26,7 +26,7 @@ AI_PROVIDER_SETTINGS: tuple[AiProviderSetting, ...] = ("baze", "gemini")
 
 DEFAULT_BAZE_BASE_URL = "https://factchat-cloud.mindlogic.ai/v1/gateway"
 DEFAULT_BAZE_MODEL = "gpt-4o-mini"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 
 DEFAULT_CUSTOM_ALERT_TIMES: list[dict] = [
     {"days": 3, "hours": 0, "total_hours": 72, "label": "3일 전"},
@@ -58,10 +58,14 @@ class Settings:
     assignment_alert_hours: int = 72
     # 과제 제출 알림 시간 공백(알림 주기/간격, 시간 단위)
     assignment_interval_hours: int = 3
-    # 핸드폰 알림 수신 토픽 (ntfy.sh 토픽명)
+    # 핸드폰 알림 수신 토픽 (ntfy.sh 토픽명, 1번 기본 + 2번 보조 테스트용)
     phone_alert_topic: str = ""
+    phone_alert_topic_2: str = ""
     # 핸드폰 알림 켜기/끄기
     enable_phone_alert: bool = True
+    # 앱 실행 중 백그라운드에서 주기적으로 핸드폰 알림 자동 발송
+    auto_phone_alert_enabled: bool = False
+    auto_phone_alert_interval_minutes: int = 30
     # 수집 완료 시 캘린더(.ics) 자동 생성
     auto_calendar_export: bool = True
 
@@ -71,12 +75,27 @@ class Settings:
     baze_base_url: str = DEFAULT_BAZE_BASE_URL
     gemini_model: str = DEFAULT_GEMINI_MODEL
 
-    # Beta 기능(AI 비서 · 도서관 좌석) 표시 여부
+    # Beta 기능(AI 비서 · 도서관 좌석 · Beta 알림) 표시 여부
     enable_beta_features: bool = False
+    # Beta 알림: macOS iMessage / Windows 휴대폰 연결 / Discord 웹훅
+    # (Discord 웹훅 URL은 민감 정보이므로 OS 보관함 keyring에만 저장한다)
+    beta_imessage_enabled: bool = False
+    beta_imessage_recipient: str = ""
+    beta_windows_phone_link_enabled: bool = False
+    beta_discord_enabled: bool = False
 
     def save_path(self) -> Path:
         """저장 폴더를 Path로. '~/문서'처럼 ~로 시작해도 된다."""
         return Path(self.save_dir).expanduser()
+
+    def phone_alert_topics(self) -> list[str]:
+        """저장된 ntfy 수신 토픽 목록 (최대 2개, 중복·빈 값 제외)."""
+        topics: list[str] = []
+        for raw in (self.phone_alert_topic, self.phone_alert_topic_2):
+            cleaned = raw.strip()
+            if cleaned and cleaned not in topics:
+                topics.append(cleaned)
+        return topics
 
 
 def load_settings(settings_file: Path = SETTINGS_FILE) -> Settings:
@@ -123,8 +142,19 @@ def load_settings(settings_file: Path = SETTINGS_FILE) -> Settings:
         settings.assignment_interval_hours = saved["assignment_interval_hours"]
     if isinstance(saved.get("phone_alert_topic"), str):
         settings.phone_alert_topic = saved["phone_alert_topic"].strip()
+    if isinstance(saved.get("phone_alert_topic_2"), str):
+        settings.phone_alert_topic_2 = saved["phone_alert_topic_2"].strip()
     if isinstance(saved.get("enable_phone_alert"), bool):
         settings.enable_phone_alert = saved["enable_phone_alert"]
+    if isinstance(saved.get("auto_phone_alert_enabled"), bool):
+        settings.auto_phone_alert_enabled = saved["auto_phone_alert_enabled"]
+    if (
+        isinstance(saved.get("auto_phone_alert_interval_minutes"), int)
+        and saved["auto_phone_alert_interval_minutes"] >= 1
+    ):
+        settings.auto_phone_alert_interval_minutes = saved[
+            "auto_phone_alert_interval_minutes"
+        ]
     if isinstance(saved.get("auto_calendar_export"), bool):
         settings.auto_calendar_export = saved["auto_calendar_export"]
 
@@ -138,6 +168,16 @@ def load_settings(settings_file: Path = SETTINGS_FILE) -> Settings:
         settings.gemini_model = saved["gemini_model"].strip()
     if isinstance(saved.get("enable_beta_features"), bool):
         settings.enable_beta_features = saved["enable_beta_features"]
+    if isinstance(saved.get("beta_imessage_enabled"), bool):
+        settings.beta_imessage_enabled = saved["beta_imessage_enabled"]
+    if isinstance(saved.get("beta_imessage_recipient"), str):
+        settings.beta_imessage_recipient = saved["beta_imessage_recipient"].strip()
+    if isinstance(saved.get("beta_windows_phone_link_enabled"), bool):
+        settings.beta_windows_phone_link_enabled = saved[
+            "beta_windows_phone_link_enabled"
+        ]
+    if isinstance(saved.get("beta_discord_enabled"), bool):
+        settings.beta_discord_enabled = saved["beta_discord_enabled"]
 
     return settings
 

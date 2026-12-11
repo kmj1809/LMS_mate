@@ -27,7 +27,7 @@ AI_PROVIDERS: tuple[AiProvider, ...] = ("baze", "gemini")
 
 DEFAULT_BAZE_BASE_URL = "https://factchat-cloud.mindlogic.ai/v1/gateway"
 DEFAULT_BAZE_MODEL = "gpt-4o-mini"
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 AI_REQUEST_TIMEOUT_SECONDS = 60
@@ -164,21 +164,21 @@ def _http_error_message(provider_name: str, code: int, body: str) -> str:
     detail = ""
     try:
         parsed = json.loads(body)
-        err = parsed.get("error")
+        err = parsed.get("error") or parsed.get("detail")
         if isinstance(err, dict):
-            detail = err.get("message", "")
+            detail = str(err.get("message", ""))
         elif isinstance(err, str):
             detail = err
     except ValueError:
         detail = body[:160].strip()
 
-    if code in (401, 403):
-        return f"{provider_name} API 키가 올바르지 않거나 권한이 없습니다. 키를 다시 확인하세요."
-    if code == 404:
-        return f"{provider_name} 모델명 또는 엔드포인트 주소를 찾을 수 없습니다. ({detail})"
-    if code == 429:
-        return f"{provider_name} 요청 한도 또는 크레딧을 초과했습니다. 잠시 후 다시 시도하세요."
     suffix = f" ({detail})" if detail else ""
+    if code in (401, 403):
+        return f"{provider_name} API 키가 올바르지 않거나 권한이 없습니다.{suffix}"
+    if code == 404:
+        return f"{provider_name} 모델명 또는 엔드포인트 주소를 찾을 수 없습니다.{suffix}"
+    if code == 429:
+        return f"{provider_name} 요청 한도 또는 크레딧을 초과했습니다.{suffix}"
     return f"{provider_name} API 오류 (HTTP {code}){suffix}"
 
 
@@ -205,6 +205,73 @@ def _post_json(
         raise AiError(
             f"{provider_name} 서버에 연결하지 못했습니다. 인터넷 연결과 주소를 확인하세요. ({error})"
         ) from None
+
+
+def _get_json(
+    url: str,
+    headers: dict[str, str],
+    provider_name: str,
+) -> dict:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=AI_REQUEST_TIMEOUT_SECONDS) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        raise AiError(_http_error_message(provider_name, error.code, body)) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise AiError(
+            f"{provider_name} 서버에 연결하지 못했습니다. 인터넷 연결과 주소를 확인하세요. ({error})"
+        ) from None
+
+
+def fetch_available_models(
+    provider: AiProvider,
+    api_key: str,
+    baze_base_url: str = DEFAULT_BAZE_BASE_URL,
+) -> list[str]:
+    """API 키 유효성을 확인하고 현재 계정에서 사용 가능한 모델 ID 목록을 불러온다."""
+    cleaned_key = api_key.strip()
+    if not cleaned_key:
+        raise AiError("API 키를 먼저 입력하거나 저장하세요.")
+
+    if provider == "baze":
+        base = (baze_base_url or DEFAULT_BAZE_BASE_URL).rstrip("/")
+        if base.endswith("/chat/completions"):
+            base = base.removesuffix("/chat/completions")
+        data = _get_json(
+            f"{base}/models?type=llm",
+            headers={"Authorization": f"Bearer {cleaned_key}"},
+            provider_name="BAZE",
+        )
+        raw_list = data.get("data") if isinstance(data, dict) else data
+        models: list[str] = []
+        if isinstance(raw_list, list):
+            for item in raw_list:
+                if isinstance(item, dict) and item.get("id"):
+                    models.append(str(item["id"]))
+                elif isinstance(item, str):
+                    models.append(item)
+        return models
+
+    if provider == "gemini":
+        encoded_key = urllib.parse.quote(cleaned_key, safe="")
+        data = _get_json(
+            f"{GEMINI_API_BASE}?key={encoded_key}",
+            headers={},
+            provider_name="Gemini",
+        )
+        models = []
+        for item in data.get("models", []):
+            if not isinstance(item, dict):
+                continue
+            methods = item.get("supportedGenerationMethods", [])
+            name = str(item.get("name", "")).removeprefix("models/")
+            if name and "generateContent" in methods and "gemini" in name.lower():
+                models.append(name)
+        return models[:12]
+
+    raise AiError(f"지원하지 않는 AI 제공자입니다: {provider}")
 
 
 def _call_baze(

@@ -22,6 +22,7 @@ from lms_mate.alerts import (
     dispatch_phone_notifications,
     sync_phone_reminders,
 )
+from lms_mate.beta_notify import dispatch_beta_notifications
 from lms_mate.calendar_export import generate_ics_calendar
 from lms_mate.config import CALENDAR_FILENAME, STATE_FILE, WATCH_BROWSER_ARGS
 from lms_mate.lms.auth import log_in_with_password
@@ -147,6 +148,22 @@ def fetch(
         print(f"핸드폰 알림: {msg}")
     # 마감 전 알림을 ntfy.sh에 미리 예약 (PC가 꺼져 있어도 울림). 꺼져 있으면 예약 취소
     print(sync_phone_reminders(save_dir, settings))
+
+    # Beta 알림 채널(iMessage / Windows 휴대폰 연결 / Discord) 발송
+    if settings.enable_beta_features and (lectures or assignments):
+        summary_lines = [
+            f"• [강의] {lec.course_name} - {lec.title} ({lec.time_remaining_str})"
+            for lec in lectures[:3]
+        ] + [
+            f"• [과제] {a.course_name} - {a.title} ({a.time_remaining_str})"
+            for a in assignments[:3]
+        ]
+        for res in dispatch_beta_notifications(
+            "[LMS Mate] 마감 임박 알림",
+            "\n".join(summary_lines),
+            settings,
+        ):
+            print(f"Beta 알림: {res}")
 
     print(f"\n완료: {save_dir}")
 

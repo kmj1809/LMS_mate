@@ -11,6 +11,7 @@
 - QR은 안드로이드용(ntfy:// 앱 링크, 찍으면 바로 구독)과 아이폰용(웹 주소)을 단추로 바꾼다.
 """
 
+import sys
 import threading
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError
@@ -19,6 +20,14 @@ from importlib.metadata import version as pkg_version
 import flet as ft
 
 from lms_mate.alerts import sync_phone_reminders
+from lms_mate.beta_notify import (
+    delete_discord_webhook,
+    load_discord_webhook,
+    save_discord_webhook,
+    send_discord_webhook,
+    send_imessage,
+    send_windows_phone_link,
+)
 from lms_mate.config import DEFAULT_SAVE_DIR, STATE_FILE
 from lms_mate.gui.widgets import (
     RunJob,
@@ -72,9 +81,11 @@ class SettingsView:
         self,
         run_job: RunJob,
         on_beta_changed: Callable[[bool], None] | None = None,
+        on_auto_alert_changed: Callable[[bool], None] | None = None,
     ) -> None:
         self.run_job = run_job
         self._on_beta_changed = on_beta_changed
+        self._on_auto_alert_changed = on_auto_alert_changed
         # 직접 로그인 중 '로그인 완료' 버튼을 누르면 켜진다.
         self.login_done = threading.Event()
 
@@ -238,12 +249,30 @@ class SettingsView:
         )
         # 토픽을 아는 사람은 알림을 볼 수 있으므로 비밀번호처럼 가리고, 눈 단추로 보게 한다.
         self.phone_topic_field = ft.TextField(
-            label="핸드폰 수신 토픽 (ntfy.sh)",
+            label="핸드폰 수신 토픽 1 (ntfy.sh · 아이폰/기본)",
             expand=True,
             password=True,
             can_reveal_password=True,
             helper="토픽을 아는 사람은 누구나 알림을 볼 수 있습니다. 무작위 토픽을 추천합니다.",
             on_change=self.on_change_phone_topic,
+        )
+        self.phone_topic_2_field = ft.TextField(
+            label="핸드폰 수신 토픽 2 (갤럭시 / 테스트용 · 선택)",
+            expand=True,
+            password=True,
+            can_reveal_password=True,
+            helper="2개 기기(아이폰·갤럭시)에서 동시에 알림을 받을 때 두 번째 토픽을 입력하세요.",
+            on_change=self.on_change_phone_topic_2,
+        )
+        self.new_topic_2_button = ft.Button(
+            content="2번 새 토픽",
+            icon=ft.Icons.AUTORENEW,
+            on_click=self.on_new_topic_2,
+        )
+        self.copy_topic_2_button = ft.Button(
+            content="2번 토픽 복사",
+            icon=ft.Icons.COPY,
+            on_click=self.on_copy_topic_2,
         )
         self.new_topic_button = ft.Button(
             content="새 무작위 토픽",
@@ -310,13 +339,126 @@ class SettingsView:
             icon=ft.Icons.SEND_TO_MOBILE,
             on_click=self.on_test_phone_alert,
         )
+        self.auto_phone_switch = ft.Switch(
+            label="자동 알림 발송 (앱 실행 중 주기적 점검)",
+            value=False,
+            on_change=self.on_change_auto_phone_alert,
+        )
+        self.auto_phone_interval_field = ft.TextField(
+            label="자동 점검 주기 (분)",
+            value="30",
+            width=150,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_change=self.on_change_auto_phone_alert,
+        )
         self.phone_status_text = ft.Text(size=12, color=ft.Colors.PRIMARY)
 
-        # ---------- Beta 기능 (AI 비서 · 도서관 좌석) ----------
+        # ---------- Beta 기능 (AI 비서 · 도서관 좌석 · Beta 알림) ----------
         self.beta_switch = ft.Switch(
-            label="Beta 기능 활성화 (AI 비서 · 도서관 좌석)",
+            label="Beta 기능 활성화 (AI 비서 · 도서관 좌석 · Beta 알림)",
             value=False,
             on_change=self.on_toggle_beta,
+        )
+        self.beta_imessage_switch = ft.Switch(
+            label="macOS iMessage 문자 알림 (iOS/Apple ID)",
+            value=False,
+            on_change=self.on_change_beta_notify,
+        )
+        self.beta_imessage_field = ft.TextField(
+            label="iMessage 수신 대상 (전화번호 또는 Apple ID)",
+            hint_text="예: 010-1234-5678 또는 me@icloud.com",
+            expand=True,
+            on_change=self.on_change_beta_notify,
+        )
+        self.test_imessage_button = ft.Button(
+            content="iMessage 테스트",
+            icon=ft.Icons.SMS,
+            on_click=self.on_test_imessage,
+        )
+        self.beta_imessage_box = ft.Column(
+            [
+                self.beta_imessage_switch,
+                ft.Row([self.beta_imessage_field, self.test_imessage_button]),
+            ],
+            visible=(sys.platform == "darwin"),
+        )
+
+        self.beta_win_link_switch = ft.Switch(
+            label="Windows 휴대폰 연결(Phone Link) 알림",
+            value=False,
+            on_change=self.on_change_beta_notify,
+        )
+        self.test_win_link_button = ft.Button(
+            content="휴대폰 연결 테스트",
+            icon=ft.Icons.PHONELINK_RING,
+            on_click=self.on_test_win_link,
+        )
+        self.beta_win_link_box = ft.Column(
+            [
+                ft.Row(
+                    [self.beta_win_link_switch, self.test_win_link_button],
+                    wrap=True,
+                ),
+                small_text(
+                    "Windows 알림 센터(Toast)로 발송되며, Windows '휴대폰 연결' 앱이 연결되어 있으면 휴대폰으로 함께 전달됩니다."
+                ),
+            ],
+            visible=(sys.platform == "win32"),
+        )
+
+        self.beta_discord_switch = ft.Switch(
+            label="Discord 웹훅 알림",
+            value=False,
+            on_change=self.on_change_beta_notify,
+        )
+        self.beta_discord_field = ft.TextField(
+            label="Discord 웹훅 URL",
+            hint_text="https://discord.com/api/webhooks/...",
+            password=True,
+            can_reveal_password=True,
+            expand=True,
+            helper="운영체제 보관함(키체인/자격 증명 관리자)에 암호화 저장됩니다.",
+        )
+        self.save_discord_button = ft.FilledButton(
+            content="웹훅 저장",
+            icon=ft.Icons.SAVE,
+            on_click=self.on_save_discord_webhook,
+        )
+        self.delete_discord_button = ft.Button(
+            content="웹훅 삭제",
+            icon=ft.Icons.DELETE,
+            on_click=self.on_delete_discord_webhook,
+        )
+        self.test_discord_button = ft.Button(
+            content="Discord 테스트",
+            icon=ft.Icons.SEND,
+            on_click=self.on_test_discord,
+        )
+        self.beta_discord_status = small_text("")
+        self.beta_notify_status = ft.Text(size=12, color=ft.Colors.PRIMARY)
+        self.beta_notify_box = ft.Column(
+            [
+                ft.Divider(),
+                ft.Text("Beta 알림 방법", size=14, weight=ft.FontWeight.BOLD),
+                small_text(
+                    "현재 OS에 맞는 기본 알림(macOS: iMessage / Windows: 휴대폰 연결)과 Discord 웹훅을 추가로 사용할 수 있습니다."
+                ),
+                self.beta_imessage_box,
+                self.beta_win_link_box,
+                self.beta_discord_switch,
+                ft.Row([self.beta_discord_field]),
+                ft.Row(
+                    [
+                        self.save_discord_button,
+                        self.delete_discord_button,
+                        self.test_discord_button,
+                    ],
+                    wrap=True,
+                ),
+                self.beta_discord_status,
+                self.beta_notify_status,
+            ],
+            visible=False,
         )
 
         # 다른 작업이 도는 동안 막아 둘 버튼 (app.py가 사용)
@@ -330,6 +472,11 @@ class SettingsView:
             self.test_phone_button,
             self.enable_phone_switch,
             self.beta_switch,
+            self.test_imessage_button,
+            self.test_win_link_button,
+            self.save_discord_button,
+            self.delete_discord_button,
+            self.test_discord_button,
         ]
 
         self.content = ft.Column(
@@ -391,7 +538,24 @@ class SettingsView:
                         wrap=True,
                     ),
                     self.qr_box,
+                    ft.Row([self.phone_topic_2_field]),
+                    ft.Row(
+                        [
+                            self.copy_topic_2_button,
+                            self.new_topic_2_button,
+                        ],
+                        wrap=True,
+                    ),
                     ft.Row([self.test_phone_button, self.phone_status_text]),
+                    ft.Divider(),
+                    ft.Row(
+                        [self.auto_phone_switch, self.auto_phone_interval_field],
+                        wrap=True,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    small_text(
+                        "켜 두면 버튼을 누르지 않아도 설정한 주기마다 마감 임박 강의·과제를 확인해 핸드폰(ntfy 및 Beta 채널)으로 자동 발송합니다."
+                    ),
                 ),
                 section_card(
                     "저장 위치",
@@ -404,9 +568,10 @@ class SettingsView:
                 section_card(
                     "Beta 기능",
                     small_text(
-                        "실험 중인 확장 기능(BAZE·Gemini AI 비서, 경기대 중앙도서관 좌석 조회)을 왼쪽 메뉴에 표시합니다."
+                        "실험 중인 확장 기능(AI 비서 · 도서관 좌석 · Beta 알림 채널)을 활성화합니다."
                     ),
                     self.beta_switch,
+                    self.beta_notify_box,
                 ),
                 ft.Container(
                     content=ft.Text(
@@ -430,6 +595,12 @@ class SettingsView:
         self.method_group.value = method
         self.save_dir_field.value = settings.save_dir
         self.beta_switch.value = settings.enable_beta_features
+        self.beta_notify_box.visible = settings.enable_beta_features
+        self.beta_imessage_switch.value = settings.beta_imessage_enabled
+        self.beta_imessage_field.value = settings.beta_imessage_recipient
+        self.beta_win_link_switch.value = settings.beta_windows_phone_link_enabled
+        self.beta_discord_switch.value = settings.beta_discord_enabled
+        self._refresh_discord_status()
         self.auto_box.visible = method == "auto"
         self.manual_box.visible = method == "manual"
         self.login_done_button.visible = False
@@ -455,11 +626,16 @@ class SettingsView:
         self.lecture_interval_field.value = str(settings.lecture_interval_hours)
         self.assignment_interval_field.value = str(settings.assignment_interval_hours)
         self.enable_phone_switch.value = settings.enable_phone_alert
+        self.auto_phone_switch.value = settings.auto_phone_alert_enabled
+        self.auto_phone_interval_field.value = str(
+            settings.auto_phone_alert_interval_minutes
+        )
         if not settings.phone_alert_topic:
             # 처음에는 짐작할 수 없는 무작위 토픽을 만들어 둔다. (사용자가 바꿀 수 있음)
             settings.phone_alert_topic = make_random_topic()
             save_settings(settings)
         self.phone_topic_field.value = settings.phone_alert_topic
+        self.phone_topic_2_field.value = settings.phone_alert_topic_2
         self._show_topic(settings.phone_alert_topic)
 
     def is_ready(self) -> bool:
@@ -556,13 +732,101 @@ class SettingsView:
 
         self.run_job("세션 지우기", delete_session)
 
+    def on_change_auto_phone_alert(self, _: ft.Event) -> None:
+        settings = load_settings()
+        enabled = bool(self.auto_phone_switch.value)
+        settings.auto_phone_alert_enabled = enabled
+        raw_mins = (self.auto_phone_interval_field.value or "").strip()
+        if raw_mins.isdigit() and int(raw_mins) >= 1:
+            settings.auto_phone_alert_interval_minutes = int(raw_mins)
+        save_settings(settings)
+        if self._on_auto_alert_changed is not None:
+            self._on_auto_alert_changed(enabled)
+        if enabled:
+            self._set_phone_status(
+                f"자동 알림 발송 켜짐 ({settings.auto_phone_alert_interval_minutes}분마다 자동 점검)",
+                ft.Colors.PRIMARY,
+            )
+        else:
+            self._set_phone_status("자동 알림 발송이 꺼졌습니다.", ft.Colors.ON_SURFACE_VARIANT)
+        self.phone_status_text.update()
+
     def on_toggle_beta(self, _: ft.Event) -> None:
         enabled = bool(self.beta_switch.value)
         settings = load_settings()
         settings.enable_beta_features = enabled
         save_settings(settings)
+        self.beta_notify_box.visible = enabled
         if self._on_beta_changed is not None:
             self._on_beta_changed(enabled)
+        else:
+            self.content.update()
+
+    def _refresh_discord_status(self) -> None:
+        if load_discord_webhook():
+            self.beta_discord_status.value = "Discord 웹훅 저장됨 (OS 보관함 암호화)"
+        else:
+            self.beta_discord_status.value = "저장된 Discord 웹훅 없음"
+
+    def on_change_beta_notify(self, _: ft.Event) -> None:
+        settings = load_settings()
+        settings.beta_imessage_enabled = bool(self.beta_imessage_switch.value)
+        settings.beta_imessage_recipient = (self.beta_imessage_field.value or "").strip()
+        settings.beta_windows_phone_link_enabled = bool(
+            self.beta_win_link_switch.value
+        )
+        settings.beta_discord_enabled = bool(self.beta_discord_switch.value)
+        save_settings(settings)
+
+    def _set_beta_notify_status(self, message: str, ok: bool) -> None:
+        self.beta_notify_status.value = message
+        self.beta_notify_status.color = ft.Colors.PRIMARY if ok else ft.Colors.ERROR
+        self.content.update()
+
+    def on_save_discord_webhook(self, _: ft.Event) -> None:
+        url = (self.beta_discord_field.value or "").strip()
+        try:
+            save_discord_webhook(url)
+        except ValueError as error:
+            self._set_beta_notify_status(str(error), False)
+            return
+        self.beta_discord_field.value = ""
+        self._refresh_discord_status()
+        self._set_beta_notify_status(
+            "Discord 웹훅을 OS 보관함에 암호화 저장했습니다.", True
+        )
+
+    def on_delete_discord_webhook(self, _: ft.Event) -> None:
+        delete_discord_webhook()
+        self.beta_discord_field.value = ""
+        self._refresh_discord_status()
+        self._set_beta_notify_status("Discord 웹훅을 삭제했습니다.", True)
+
+    def on_test_imessage(self, _: ft.Event) -> None:
+        recipient = (self.beta_imessage_field.value or "").strip()
+        ok, msg = send_imessage(
+            recipient,
+            "[LMS Mate] macOS iMessage Beta 알림 테스트입니다.",
+        )
+        self._set_beta_notify_status(msg, ok)
+
+    def on_test_win_link(self, _: ft.Event) -> None:
+        ok, msg = send_windows_phone_link(
+            "LMS Mate 테스트 알림",
+            "Windows 휴대폰 연결(Phone Link) Beta 알림이 정상 작동합니다.",
+        )
+        self._set_beta_notify_status(msg, ok)
+
+    def on_test_discord(self, _: ft.Event) -> None:
+        webhook = (self.beta_discord_field.value or "").strip() or (
+            load_discord_webhook() or ""
+        )
+        ok, msg = send_discord_webhook(
+            webhook,
+            "LMS Mate 테스트 알림",
+            "Discord 웹훅 Beta 알림이 정상적으로 연동되었습니다!",
+        )
+        self._set_beta_notify_status(msg, ok)
 
     # ---------- 알림 단위 모드 및 일정 시간 관리 ----------
 
@@ -863,30 +1127,60 @@ class SettingsView:
         self.phone_status_text.value = message
         self.phone_status_text.color = color
 
-    def on_test_phone_alert(self, _: ft.Event) -> None:
-        """핸드폰 테스트 알림 전송."""
+    def on_change_phone_topic_2(self, _: ft.Event) -> None:
         settings = load_settings()
-        topic = settings.phone_alert_topic
+        settings.phone_alert_topic_2 = (self.phone_topic_2_field.value or "").strip()
+        save_settings(settings)
+
+    def on_new_topic_2(self, _: ft.Event) -> None:
+        topic = make_random_topic()
+        settings = load_settings()
+        settings.phone_alert_topic_2 = topic
+        save_settings(settings)
+        self.phone_topic_2_field.value = topic
+        self._set_phone_status("2번 보조 토픽을 새로 만들었습니다.", ft.Colors.PRIMARY)
+        self.content.update()
+
+    async def on_copy_topic_2(self, _: ft.Event) -> None:
+        topic = load_settings().phone_alert_topic_2
         if not topic:
+            self._set_phone_status("복사할 2번 토픽이 없습니다.", ft.Colors.ERROR)
+            self.phone_status_text.update()
+            return
+        await ft.Clipboard().set(topic)
+        self._set_phone_status("2번 토픽을 복사했습니다.", ft.Colors.PRIMARY)
+        self.phone_status_text.update()
+
+    def on_test_phone_alert(self, _: ft.Event) -> None:
+        """핸드폰 테스트 알림 전송 (저장된 1번·2번 토픽 모두 발송)."""
+        settings = load_settings()
+        topics = settings.phone_alert_topics()
+        if not topics:
             self.phone_status_text.value = "수신 토픽을 먼저 입력하세요."
             self.phone_status_text.color = ft.Colors.ERROR
             self.phone_status_text.update()
             return
 
-        self.phone_status_text.value = "테스트 알림 전송 중..."
+        self.phone_status_text.value = f"테스트 알림 전송 중... ({len(topics)}개 토픽)"
         self.phone_status_text.color = ft.Colors.PRIMARY
         self.phone_status_text.update()
 
-        success = send_phone_push(
-            topic=topic,
-            title="LMS Mate 테스트 알림",
-            message=(
-                "핸드폰 알림이 정상적으로 연동되었습니다! "
-                "마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다."
-            ),
+        sent_ok = sum(
+            1
+            for topic in topics
+            if send_phone_push(
+                topic=topic,
+                title="LMS Mate 테스트 알림",
+                message=(
+                    "핸드폰 알림이 정상적으로 연동되었습니다! "
+                    "마감 임박 강의와 과제 알림을 이 토픽으로 수신합니다."
+                ),
+            )
         )
-        if success:
-            self.phone_status_text.value = "핸드폰으로 테스트 알림이 발송되었습니다!"
+        if sent_ok > 0:
+            self.phone_status_text.value = (
+                f"핸드폰으로 테스트 알림이 발송되었습니다! ({sent_ok}/{len(topics)}개 토픽)"
+            )
             self.phone_status_text.color = ft.Colors.PRIMARY
         else:
             self.phone_status_text.value = "발송 실패 (인터넷 연결 또는 토픽 확인)"

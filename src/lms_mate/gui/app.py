@@ -13,6 +13,7 @@ from contextlib import redirect_stdout
 
 import flet as ft
 
+from lms_mate.alerts import AutoAlertScheduler
 from lms_mate.gui.ai_view import AiView
 from lms_mate.gui.alerts_view import AlertsView
 from lms_mate.gui.fetch_view import FetchView
@@ -29,8 +30,13 @@ class LmsMateApp:
         self.page = page
         # 진행 기록: 모든 작업의 출력이 쌓인다. 화면에는 '자료 받기' 탭에만 보인다.
         self.log_view = ft.ListView(expand=True, spacing=1, auto_scroll=True)
+        self.auto_alert_scheduler = AutoAlertScheduler(
+            settings_loader=load_settings, on_log=self.log
+        )
         self.settings_view = SettingsView(
-            self.run_job, on_beta_changed=self.apply_beta_tabs
+            self.run_job,
+            on_beta_changed=self.apply_beta_tabs,
+            on_auto_alert_changed=self.auto_alert_scheduler.apply,
         )
         self.alerts_view = AlertsView(self.run_job, self.show_progress, self.on_screen)
         self.ai_view = AiView(self.run_job, self.on_screen)
@@ -120,6 +126,8 @@ class LmsMateApp:
             self.settings_view if not self.settings_view.is_ready() else views[0]
         )
         self.show_tab(views.index(start_view))
+        if load_settings().auto_phone_alert_enabled:
+            self.auto_alert_scheduler.start()
 
     # ---------- 탭 ----------
 
