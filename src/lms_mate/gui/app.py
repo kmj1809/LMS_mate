@@ -52,7 +52,10 @@ class LmsMateApp:
             label_type=ft.NavigationRailLabelType.ALL,
             on_change=self.on_change_tab,
         )
-        self.tab_area = ft.Container(expand=True)
+        # 탭 영역이 창 크기보다 커져도 아래 진행 막대와 겹치지 않게 경계에서 자른다.
+        self.tab_area = ft.Container(
+            expand=True, clip_behavior=ft.ClipBehavior.HARD_EDGE
+        )
         # 진행 막대: 비율을 모르는 동안(로그인 등)은 왔다 갔다 움직이고(value=None),
         # 자료 받기처럼 비율을 알려 주는 작업이면 그만큼 채운다.
         # 양 끝을 둥글게: 반지름을 막대 두께의 절반으로 하면 끝이 반원이 된다.

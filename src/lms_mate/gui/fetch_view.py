@@ -24,6 +24,21 @@ class FetchView:
         self.save_dir_text = ft.Text(selectable=True)
         # 이미 받아 둔 과목 체크박스 (refresh()가 저장 폴더를 읽어 채운다)
         self.course_checks = ft.Row(wrap=True, spacing=4, run_spacing=0)
+        # 과목이 많아져도 카드가 아래 진행 막대·진행 기록을 밀어내지 않게
+        # 목록 영역의 최대 높이를 제한하고 안에서 스크롤한다.
+        self.course_checks_box = ft.Container(
+            ft.Column(
+                [self.course_checks],
+                scroll=ft.ScrollMode.AUTO,
+                tight=True,
+            ),
+            max_height=200,
+            padding=ft.Padding.symmetric(horizontal=6, vertical=4),
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=8,
+            expand=True,
+        )
+        self.course_checks_row = ft.Row([self.course_checks_box], visible=False)
         self.no_saved_courses_text = small_text(
             "아직 받은 과목이 없습니다. 한 번 전체를 받으면 여기서 과목을 고를 수 있습니다."
         )
@@ -49,7 +64,7 @@ class FetchView:
                 "강의계획서·공지사항·강의자료·출석 현황을 받습니다. 이미 받은 것은 건너뜁니다.\n"
                 "과목을 고르지 않고 번호도 비워 두면 전체 과목을 받습니다."
             ),
-            self.course_checks,
+            self.course_checks_row,
             self.no_saved_courses_text,
             ft.Row([self.course_field]),
             ft.Row([self.fetch_button, self.open_folder_button]),
@@ -73,6 +88,7 @@ class FetchView:
                 log_box,
             ],
             expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     def refresh(self) -> None:
@@ -92,7 +108,9 @@ class FetchView:
             )
             for course in list_saved_courses(save_dir)
         ]
-        self.no_saved_courses_text.visible = not self.course_checks.controls
+        has_courses = bool(self.course_checks.controls)
+        self.course_checks_row.visible = has_courses
+        self.no_saved_courses_text.visible = not has_courses
 
     def checked_course_ids(self) -> list[str]:
         """체크한 과목의 id 목록."""

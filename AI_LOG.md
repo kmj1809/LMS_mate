@@ -367,3 +367,8 @@
 - 요청: 깃허브 main에 올라온 0.15.0(핸드폰 알림 예약 전송·QR)과 공지 일정 수정을 합쳐 0.15.1로 올리기
 - 변경: fix/notice-schedule-time 브랜치를 origin/main(0.15.0)으로 빨리 감기(fast-forward)한 뒤 공지 일정 수정을 다시 얹음. 겹친 곳은 AI_LOG.md·plan.md 맨 아래 추가분뿐이라 두 쪽을 다 남김(0.15.0 기록 다음에 공지 일정 기록). uv sync로 0.15.0의 새 의존성 segno 설치. uv version --bump patch로 0.15.0 → 0.15.1
 - 확인: uv run ruff format .(62개 변경 없음), uv run ruff check .(통과), uv run pytest(107개 통과)
+
+### 2026-12-28 16:45 (0.15.2)
+- 요청: 과목이 많아질 때 아래 상태바(진행 막대)와 겹치는 UI 수정 및 프로젝트 폴더명 변경(KGU_noti → LMS_Mate), 커밋·푸시
+- 변경: fix/fetch-course-list-scroll 브랜치 생성. 로컬 폴더를 `C:\Workspace\KGU_noti`에서 `C:\Workspace\LMS_Mate`로 변경하고 `~/.lms_mate/settings.json`의 `save_dir` 수정 및 `.venv` 재생성(`uv sync`). `src/lms_mate/gui/fetch_view.py`의 과목 체크박스 목록을 최대 높이(200px) 스크롤 박스(`course_checks_box`)로 감싸고 `FetchView.content`에 `CrossAxisAlignment.STRETCH` 적용. `src/lms_mate/gui/app.py`의 `tab_area`에 `ClipBehavior.HARD_EDGE`를 적용해 창이 작아져도 아래 진행 막대와 겹치지 않게 방지. `tests/gui/test_fetch_view.py` 테스트 2건 추가. `uv version --bump patch`로 0.15.1 → 0.15.2 올리고 커밋·푸시
+- 확인: `uv run ruff format .`, `uv run ruff check .`, `uv run pytest`(109개 통과). 실제 과목 12개가 저장된 상태로 앱 창(800×840)을 실행·캡처해 과목 목록 스크롤, 진행 기록 상자, 아래 진행 막대가 겹치지 않고 정상 배치되는 것을 눈으로 확인
